@@ -3,264 +3,236 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class Speso_OTP {
 
+    const TABLE_NAME = 'speso_otp_codes';
+    const OTP_EXPIRY = 600; // 10 minutes
+
     private $api;
 
     public function __construct() {
         $this->api = new Speso_API();
-        $this->register_hooks();
-    }
 
-    private function register_hooks() {
-        if ( ! get_option( 'speso_sms_otp_enabled', 0 ) ) return;
+        if ( get_option( 'speso_sms_enable_otp' ) !== 'yes' ) return;
 
-        // Add mobile login form to WooCommerce login page
-        add_action( 'woocommerce_login_form_start', [ $this, 'render_otp_tab' ] );
-        add_action( 'wp_footer', [ $this, 'otp_scripts' ] );
+        // Login page modifications
+        add_action( 'login_form',             array( $this, 'add_phone_login_field' ) );
+        add_action( 'woocommerce_login_form', array( $this, 'add_phone_login_field' ) );
 
         // AJAX handlers
-        add_action( 'wp_ajax_nopriv_speso_send_otp',   [ $this, 'ajax_send_otp' ] );
-        add_action( 'wp_ajax_nopriv_speso_verify_otp', [ $this, 'ajax_verify_otp' ] );
-        add_action( 'wp_ajax_speso_send_otp',          [ $this, 'ajax_send_otp' ] );
-        add_action( 'wp_ajax_speso_verify_otp',        [ $this, 'ajax_verify_otp' ] );
+        add_action( 'wp_ajax_nopriv_speso_send_otp',   array( $this, 'ajax_send_otp' ) );
+        add_action( 'wp_ajax_nopriv_speso_verify_otp', array( $this, 'ajax_verify_and_login' ) );
+
+        // Enqueue scripts on login / account pages
+        add_action( 'login_enqueue_scripts',      array( $this, 'enqueue_scripts' ) );
+        add_action( 'wp_enqueue_scripts',         array( $this, 'enqueue_scripts' ) );
+
+        // WooCommerce account shortcode
+        add_action( 'woocommerce_before_customer_login_form', array( $this, 'render_otp_login_form' ) );
     }
 
-    public function render_otp_tab() {
-        ?>
-        <div class="speso-otp-login" style="margin-bottom:20px; padding:15px; border:1px solid #ddd; border-radius:6px; background:#f9f9f9;">
-            <h3 style="margin-top:0; font-size:15px;">📱 Login with Mobile Number</h3>
+    public static function create_table() {
+        global $wpdb;
+        $table   = $wpdb->prefix . self::TABLE_NAME;
+        $charset = $wpdb->get_charset_collate();
 
-            <div id="speso-otp-step1">
-                <p style="font-size:13px; color:#555;">Enter your phone number to receive a one-time code.</p>
-                <input type="tel" id="speso-otp-phone" placeholder="+233XXXXXXXXX"
-                       style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #ccc; border-radius:4px;" />
-                <button type="button" id="speso-send-otp-btn"
-                        style="background:#0073aa; color:#fff; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; width:100%;">
-                    Send OTP
-                </button>
-            </div>
+        $sql = "CREATE TABLE IF NOT EXISTS {$table} (
+            id         BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+            phone      VARCHAR(20) NOT NULL,
+            otp_code   VARCHAR(8) NOT NULL,
+            attempts   TINYINT DEFAULT 0,
+            expires_at DATETIME NOT NULL,
+            used       TINYINT(1) DEFAULT 0,
+            created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (id),
+            KEY phone (phone),
+            KEY expires_at (expires_at)
+        ) {$charset};";
 
-            <div id="speso-otp-step2" style="display:none;">
-                <p style="font-size:13px; color:#555;">Enter the 6-digit code sent to <strong id="speso-otp-phone-display"></strong></p>
-                <input type="text" id="speso-otp-code" placeholder="123456" maxlength="6"
-                       style="width:100%; padding:8px; margin-bottom:8px; border:1px solid #ccc; border-radius:4px; letter-spacing:6px; font-size:18px; text-align:center;" />
-                <button type="button" id="speso-verify-otp-btn"
-                        style="background:#28a745; color:#fff; border:none; padding:8px 16px; border-radius:4px; cursor:pointer; width:100%;">
-                    Verify & Login
-                </button>
-                <p style="text-align:center; margin-top:8px;">
-                    <a href="#" id="speso-resend-otp" style="font-size:12px;">Resend code</a>
-                </p>
-            </div>
-
-            <div id="speso-otp-message" style="margin-top:8px; font-size:13px;"></div>
-            <hr style="margin:20px 0;" />
-        </div>
-        <?php
-    }
-
-    public function otp_scripts() {
-        if ( ! is_account_page() ) return;
-        ?>
-        <script>
-        (function($){
-            var phone = '';
-
-            function showMsg(msg, color) {
-                $('#speso-otp-message').html('<span style="color:'+color+'">'+msg+'</span>');
-            }
-
-            $('#speso-send-otp-btn, #speso-resend-otp').on('click', function(e){
-                e.preventDefault();
-                phone = $('#speso-otp-phone').val().trim();
-                if (!phone) { showMsg('Please enter your phone number.', 'red'); return; }
-
-                $(this).prop('disabled', true).text('Sending...');
-
-                $.post('<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>', {
-                    action: 'speso_send_otp',
-                    phone: phone,
-                    nonce: '<?php echo esc_js( wp_create_nonce( 'speso_otp_nonce' ) ); ?>'
-                }, function(res){
-                    if (res.success) {
-                        $('#speso-otp-step1').hide();
-                        $('#speso-otp-step2').show();
-                        $('#speso-otp-phone-display').text(phone);
-                        showMsg('Code sent! Check your phone.', 'green');
-                    } else {
-                        showMsg(res.data || 'Failed to send code.', 'red');
-                    }
-                    $('#speso-send-otp-btn').prop('disabled', false).text('Send OTP');
-                });
-            });
-
-            $('#speso-verify-otp-btn').on('click', function(){
-                var code = $('#speso-otp-code').val().trim();
-                if (!code) { showMsg('Please enter the code.', 'red'); return; }
-
-                $(this).prop('disabled', true).text('Verifying...');
-
-                $.post('<?php echo esc_url( admin_url( 'admin-ajax.php' ) ); ?>', {
-                    action: 'speso_verify_otp',
-                    phone: phone,
-                    code: code,
-                    nonce: '<?php echo esc_js( wp_create_nonce( 'speso_otp_nonce' ) ); ?>'
-                }, function(res){
-                    if (res.success) {
-                        showMsg('Login successful! Redirecting...', 'green');
-                        setTimeout(function(){ window.location.href = res.data.redirect || '<?php echo esc_url( wc_get_page_permalink( 'myaccount' ) ); ?>'; }, 1000);
-                    } else {
-                        showMsg(res.data || 'Invalid or expired code.', 'red');
-                        $('#speso-verify-otp-btn').prop('disabled', false).text('Verify & Login');
-                    }
-                });
-            });
-        })(jQuery);
-        </script>
-        <?php
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
     }
 
     /**
-     * Validate an international phone number format.
-     * Accepts E.164 style: optional +, then 7–15 digits.
+     * Generate and store a new OTP code for a phone number.
+     *
+     * @param string $phone
+     * @return string The OTP code.
      */
-    private function validate_phone( $phone ) {
-        return (bool) preg_match( '/^\+?[0-9]{7,15}$/', $phone );
+    private function generate_otp( $phone ) {
+        global $wpdb;
+        $table = $wpdb->prefix . self::TABLE_NAME;
+
+        // Invalidate old codes for this phone
+        $wpdb->update( $table, array( 'used' => 1 ), array( 'phone' => $phone ), array( '%d' ), array( '%s' ) );
+
+        $otp = (string) random_int( 100000, 999999 );
+
+        $wpdb->insert(
+            $table,
+            array(
+                'phone'      => sanitize_text_field( $phone ),
+                'otp_code'   => $otp,
+                'expires_at' => gmdate( 'Y-m-d H:i:s', time() + self::OTP_EXPIRY ),
+                'used'       => 0,
+                'attempts'   => 0,
+                'created_at' => current_time( 'mysql' ),
+            ),
+            array( '%s', '%s', '%s', '%d', '%d', '%s' )
+        );
+
+        return $otp;
     }
 
     /**
-     * Rate-limit OTP sends per phone: max 3 per 10 minutes.
+     * Verify OTP code and log in the user.
+     *
+     * @param string $phone
+     * @param string $code
+     * @return WP_User|WP_Error
      */
-    private function is_rate_limited( $phone ) {
-        $key      = 'speso_otp_rate_' . md5( $phone );
-        $attempts = (int) get_transient( $key );
+    private function verify_otp( $phone, $code ) {
+        global $wpdb;
+        $table = $wpdb->prefix . self::TABLE_NAME;
 
-        if ( $attempts >= 3 ) {
-            return true;
+        $row = $wpdb->get_row( $wpdb->prepare(
+            "SELECT * FROM {$table} WHERE phone = %s AND used = 0 AND expires_at > NOW() ORDER BY id DESC LIMIT 1",
+            sanitize_text_field( $phone )
+        ) );
+
+        if ( ! $row ) {
+            return new WP_Error( 'otp_expired', __( 'OTP has expired or is invalid. Please request a new one.', 'speso-sms' ) );
         }
 
-        set_transient( $key, $attempts + 1, 10 * MINUTE_IN_SECONDS );
-        return false;
+        if ( $row->attempts >= 3 ) {
+            return new WP_Error( 'otp_attempts', __( 'Too many failed attempts. Please request a new OTP.', 'speso-sms' ) );
+        }
+
+        if ( ! hash_equals( $row->otp_code, $code ) ) {
+            $wpdb->update( $table, array( 'attempts' => $row->attempts + 1 ), array( 'id' => $row->id ), array( '%d' ), array( '%d' ) );
+            return new WP_Error( 'otp_invalid', __( 'Invalid OTP code. Please try again.', 'speso-sms' ) );
+        }
+
+        // Mark as used
+        $wpdb->update( $table, array( 'used' => 1 ), array( 'id' => $row->id ), array( '%d' ), array( '%d' ) );
+
+        // Find or create WP user by billing phone
+        $users = get_users( array(
+            'meta_key'   => 'billing_phone',
+            'meta_value' => $phone,
+            'number'     => 1,
+        ) );
+
+        if ( empty( $users ) ) {
+            return new WP_Error( 'otp_no_user', __( 'No account found with this phone number. Please register first.', 'speso-sms' ) );
+        }
+
+        return $users[0];
     }
 
     /**
-     * Track failed OTP verify attempts per phone (max 5 before lockout).
+     * AJAX: Send OTP to phone.
      */
-    private function record_failed_verify( $phone ) {
-        $key      = 'speso_otp_fail_' . md5( $phone );
-        $fails    = (int) get_transient( $key );
-        set_transient( $key, $fails + 1, 15 * MINUTE_IN_SECONDS );
-    }
-
-    private function is_verify_locked( $phone ) {
-        $key = 'speso_otp_fail_' . md5( $phone );
-        return ( (int) get_transient( $key ) ) >= 5;
-    }
-
-    private function clear_verify_lock( $phone ) {
-        delete_transient( 'speso_otp_fail_' . md5( $phone ) );
-    }
-
     public function ajax_send_otp() {
         check_ajax_referer( 'speso_otp_nonce', 'nonce' );
 
         $phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
-
         if ( empty( $phone ) ) {
-            wp_send_json_error( 'Phone number required.' );
+            wp_send_json_error( array( 'message' => __( 'Phone number is required.', 'speso-sms' ) ) );
         }
 
-        // SERVER-SIDE phone format validation (don't trust client-side only)
-        if ( ! $this->validate_phone( $phone ) ) {
-            wp_send_json_error( 'Invalid phone number format. Use international format e.g. +233XXXXXXXXX.' );
-        }
+        $api   = new Speso_API();
+        $phone = $api->format_phone( $phone );
+        $otp   = $this->generate_otp( $phone );
 
-        // Rate limiting: prevent SMS flooding / cost abuse
-        if ( $this->is_rate_limited( $phone ) ) {
-            wp_send_json_error( 'Too many requests. Please wait 10 minutes before requesting another code.' );
-        }
-
-        // Generate cryptographically random 6-digit code
-        $code = str_pad( (string) random_int( 0, 999999 ), 6, '0', STR_PAD_LEFT );
-        Speso_DB::save_otp( $phone, $code );
-
-        $site_name = get_bloginfo( 'name' );
-        $message   = "Your {$site_name} login code is: {$code}. Valid for 10 minutes. Do not share this code.";
-
-        $result = $this->api->send_sms( $phone, $message );
+        $result = $this->api->send_otp( $phone, $otp );
 
         if ( is_wp_error( $result ) ) {
-            wp_send_json_error( $result->get_error_message() );
+            Speso_SMS_Log::insert( $phone, 'OTP request', 'failed', 'otp' );
+            wp_send_json_error( array( 'message' => $result->get_error_message() ) );
         }
 
-        Speso_DB::log_sms( $phone, $message, 'sent', 0, 'otp' );
-        wp_send_json_success( 'OTP sent.' );
+        Speso_SMS_Log::insert( $phone, 'OTP sent', 'sent', 'otp' );
+        wp_send_json_success( array( 'message' => __( 'OTP sent! Check your phone.', 'speso-sms' ) ) );
     }
 
-    public function ajax_verify_otp() {
+    /**
+     * AJAX: Verify OTP and log in.
+     */
+    public function ajax_verify_and_login() {
         check_ajax_referer( 'speso_otp_nonce', 'nonce' );
 
         $phone = isset( $_POST['phone'] ) ? sanitize_text_field( wp_unslash( $_POST['phone'] ) ) : '';
-        $code  = isset( $_POST['code'] ) ? sanitize_text_field( wp_unslash( $_POST['code'] ) ) : '';
+        $code  = isset( $_POST['otp'] )   ? sanitize_text_field( wp_unslash( $_POST['otp'] ) )   : '';
 
         if ( empty( $phone ) || empty( $code ) ) {
-            wp_send_json_error( 'Phone and code required.' );
+            wp_send_json_error( array( 'message' => __( 'Phone and OTP are required.', 'speso-sms' ) ) );
         }
 
-        if ( ! $this->validate_phone( $phone ) ) {
-            wp_send_json_error( 'Invalid phone number.' );
+        $api   = new Speso_API();
+        $phone = $api->format_phone( $phone );
+
+        $user = $this->verify_otp( $phone, $code );
+
+        if ( is_wp_error( $user ) ) {
+            wp_send_json_error( array( 'message' => $user->get_error_message() ) );
         }
 
-        // Brute-force lockout: 5 failed attempts = 15-minute lockout
-        if ( $this->is_verify_locked( $phone ) ) {
-            wp_send_json_error( 'Too many failed attempts. Please wait 15 minutes and request a new code.' );
-        }
+        wp_set_current_user( $user->ID );
+        wp_set_auth_cookie( $user->ID, true );
+        do_action( 'wp_login', $user->user_login, $user );
 
-        $valid = Speso_DB::verify_otp( $phone, $code );
+        $redirect = wc_get_page_permalink( 'myaccount' );
+        wp_send_json_success( array( 'redirect' => $redirect ) );
+    }
 
-        if ( ! $valid ) {
-            $this->record_failed_verify( $phone );
-            // Use a generic message — don't distinguish "wrong code" from "expired" to prevent oracle attacks
-            wp_send_json_error( 'Invalid or expired code.' );
-        }
+    /**
+     * Render the OTP login form before the standard WooCommerce login form.
+     */
+    public function render_otp_login_form() {
+        if ( get_option( 'speso_sms_enable_otp' ) !== 'yes' ) return;
+        ?>
+        <div class="speso-otp-login-wrap">
+            <h3><?php esc_html_e( 'Login with Mobile Number', 'speso-sms' ); ?></h3>
+            <p><?php esc_html_e( 'Enter your registered mobile number to receive a one-time login code.', 'speso-sms' ); ?></p>
+            <div id="speso-otp-message"></div>
+            <p>
+                <label for="speso_otp_phone"><?php esc_html_e( 'Mobile Number', 'speso-sms' ); ?></label>
+                <input type="tel" id="speso_otp_phone" name="speso_otp_phone" class="input-text" placeholder="+233XXXXXXXXX" />
+                <button type="button" id="speso_send_otp_btn" class="button"><?php esc_html_e( 'Send OTP', 'speso-sms' ); ?></button>
+            </p>
+            <p id="speso-otp-code-row" style="display:none;">
+                <label for="speso_otp_code"><?php esc_html_e( 'Enter OTP Code', 'speso-sms' ); ?></label>
+                <input type="text" id="speso_otp_code" name="speso_otp_code" class="input-text" placeholder="123456" maxlength="6" />
+                <button type="button" id="speso_verify_otp_btn" class="button"><?php esc_html_e( 'Login', 'speso-sms' ); ?></button>
+            </p>
+            <hr />
+            <p><strong><?php esc_html_e( 'Or login with email below:', 'speso-sms' ); ?></strong></p>
+        </div>
+        <?php
+    }
 
-        // Success — clear lockout counter
-        $this->clear_verify_lock( $phone );
+    public function add_phone_login_field() {}
 
-        // Find user by phone (billing_phone meta)
-        $users = get_users( [
-            'meta_key'   => 'billing_phone',
-            'meta_value' => $phone,
-            'number'     => 1,
-        ]);
+    public function enqueue_scripts() {
+        if ( ! is_account_page() && ! $GLOBALS['pagenow'] === 'wp-login.php' ) return;
+        if ( get_option( 'speso_sms_enable_otp' ) !== 'yes' ) return;
 
-        if ( empty( $users ) ) {
-            // Create a new user with a proper site-domain email (not a fake TLD)
-            $site_domain = wp_parse_url( get_site_url(), PHP_URL_HOST );
-            $digits      = preg_replace( '/\D/', '', $phone );
-            $username    = 'user_' . $digits;
-            $email       = 'phone_' . $digits . '@' . $site_domain;
+        wp_enqueue_script(
+            'speso-otp',
+            SPESO_SMS_URL . 'assets/js/speso-otp.js',
+            array( 'jquery' ),
+            SPESO_SMS_VERSION,
+            true
+        );
 
-            // Ensure username is unique
-            if ( username_exists( $username ) ) {
-                $username .= '_' . substr( md5( $phone . time() ), 0, 4 );
-            }
-
-            $user_id = wp_create_user( $username, wp_generate_password( 24, true, true ), $email );
-
-            if ( is_wp_error( $user_id ) ) {
-                wp_send_json_error( 'Could not create account. Please register first.' );
-            }
-
-            update_user_meta( $user_id, 'billing_phone', $phone );
-
-            // Assign customer role
-            $user = new WP_User( $user_id );
-            $user->set_role( 'customer' );
-        } else {
-            $user_id = $users[0]->ID;
-        }
-
-        wp_set_auth_cookie( $user_id, true );
-        wp_send_json_success( [ 'redirect' => wc_get_page_permalink( 'myaccount' ) ] );
+        wp_localize_script( 'speso-otp', 'spesoOTP', array(
+            'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
+            'nonce'    => wp_create_nonce( 'speso_otp_nonce' ),
+            'i18n'     => array(
+                'sending'   => __( 'Sending...', 'speso-sms' ),
+                'verifying' => __( 'Verifying...', 'speso-sms' ),
+                'sendOtp'   => __( 'Send OTP', 'speso-sms' ),
+                'login'     => __( 'Login', 'speso-sms' ),
+            ),
+        ) );
     }
 }

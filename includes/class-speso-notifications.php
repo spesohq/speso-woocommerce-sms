@@ -7,151 +7,140 @@ class Speso_Notifications {
 
     public function __construct() {
         $this->api = new Speso_API();
-        $this->register_hooks();
-    }
 
-    private function register_hooks() {
-        // Order status transitions
-        $statuses = [
-            'processing' => 'woocommerce_order_status_processing',
-            'completed'  => 'woocommerce_order_status_completed',
-            'refunded'   => 'woocommerce_order_status_refunded',
-            'pending'    => 'woocommerce_order_status_pending',
-            'on-hold'    => 'woocommerce_order_status_on-hold',
-            'cancelled'  => 'woocommerce_order_status_cancelled',
-        ];
-
-        foreach ( $statuses as $status => $hook ) {
-            add_action( $hook, [ $this, 'handle_order_status_change' ], 10, 1 );
+        // Order status hooks
+        $statuses = array( 'processing', 'completed', 'refunded', 'pending', 'on-hold', 'cancelled' );
+        foreach ( $statuses as $status ) {
+            add_action( 'woocommerce_order_status_' . $status, array( $this, 'handle_order_status' ), 10, 2 );
         }
 
-        // Customer registration
-        add_action( 'woocommerce_created_customer', [ $this, 'handle_registration' ], 10, 3 );
-        add_action( 'user_register', [ $this, 'handle_wp_registration' ], 10, 1 );
+        // New customer registration
+        add_action( 'user_register', array( $this, 'handle_registration' ), 10, 1 );
     }
 
-    public function handle_order_status_change( $order_id ) {
-        $order = wc_get_order( $order_id );
+    /**
+     * Handle order status change and send SMS if trigger is enabled.
+     */
+    public function handle_order_status( $order_id, $order = null ) {
+        if ( ! $order instanceof WC_Order ) {
+            $order = wc_get_order( $order_id );
+        }
         if ( ! $order ) return;
 
         $status = $order->get_status();
-        $option_key = 'speso_sms_enable_' . str_replace( '-', '_', $status );
+        $trigger_key = 'speso_sms_trigger_' . $status;
 
-        if ( ! get_option( $option_key, 1 ) ) return;
+        if ( get_option( $trigger_key ) !== 'yes' ) return;
 
         $phone = $order->get_billing_phone();
         if ( empty( $phone ) ) return;
 
-        $message = $this->build_message( $status, $order );
-        if ( empty( $message ) ) return;
+        $template_key = 'speso_sms_tpl_' . $status;
+        $template     = get_option( $template_key, '' );
+        if ( empty( $template ) ) return;
 
-        $result = $this->api->send_sms( $phone, $message, $order->get_billing_first_name() );
+        $message = $this->parse_order_placeholders( $template, $order );
 
-        $sms_status = is_wp_error( $result ) ? 'failed' : 'sent';
-        $cost = 0;
+        $customer_name = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
+        $result = $this->api->send_sms( $phone, $message, array( 'name' => $customer_name ) );
+
+        // Extract per-message cost from Speso response for credit tracking
+        $credits_used = 1.0;
         if ( ! is_wp_error( $result ) && isset( $result['data']['messages'][0]['price'] ) ) {
-            $cost = $result['data']['messages'][0]['price'];
+            $credits_used = floatval( $result['data']['messages'][0]['price'] );
         }
 
-        Speso_DB::log_sms( $phone, $message, $sms_status, $cost, 'order_' . $status, $order_id );
+        $log_status = is_wp_error( $result ) ? 'failed' : 'sent';
+        Speso_SMS_Log::insert(
+            $phone,
+            $message,
+            $log_status,
+            'notification',
+            (string) $order_id,
+            $credits_used
+        );
+
+        if ( is_wp_error( $result ) ) {
+            $order->add_order_note( sprintf(
+                __( 'Speso SMS failed to send for status "%s": %s', 'speso-sms' ),
+                $status,
+                $result->get_error_message()
+            ) );
+        } else {
+            $order->add_order_note( sprintf(
+                __( 'Speso SMS sent to %s for order status: %s', 'speso-sms' ),
+                $phone,
+                $status
+            ) );
+        }
     }
 
-    public function handle_registration( $customer_id, $new_customer_data, $password_generated ) {
-        if ( ! get_option( 'speso_sms_enable_registration', 1 ) ) return;
+    /**
+     * Handle new customer registration SMS.
+     */
+    public function handle_registration( $user_id ) {
+        if ( get_option( 'speso_sms_enable_registration' ) !== 'yes' ) return;
 
-        $phone = isset( $new_customer_data['user_login'] ) ? '' : '';
-        // Try to get phone from user meta
-        $phone = get_user_meta( $customer_id, 'billing_phone', true );
-        if ( empty( $phone ) ) return;
+        $user = get_userdata( $user_id );
+        if ( ! $user ) return;
 
-        $user  = get_userdata( $customer_id );
-        $message = $this->build_registration_message( $user );
-
-        $result = $this->api->send_sms( $phone, $message, $user->display_name );
-        $sms_status = is_wp_error( $result ) ? 'failed' : 'sent';
-        Speso_DB::log_sms( $phone, $message, $sms_status, 0, 'registration' );
-    }
-
-    public function handle_wp_registration( $user_id ) {
-        if ( ! get_option( 'speso_sms_enable_registration', 1 ) ) return;
-
+        // Try billing phone from user meta (set by WooCommerce)
         $phone = get_user_meta( $user_id, 'billing_phone', true );
         if ( empty( $phone ) ) return;
 
-        $user    = get_userdata( $user_id );
-        $message = $this->build_registration_message( $user );
+        $template = get_option( 'speso_sms_tpl_registration', '' );
+        if ( empty( $template ) ) return;
 
-        $result = $this->api->send_sms( $phone, $message, $user->display_name );
-        $sms_status = is_wp_error( $result ) ? 'failed' : 'sent';
-        Speso_DB::log_sms( $phone, $message, $sms_status, 0, 'registration' );
+        $message = $this->parse_user_placeholders( $template, $user );
+
+        $result = $this->api->send_sms( $phone, $message );
+
+        $log_status = is_wp_error( $result ) ? 'failed' : 'sent';
+        Speso_SMS_Log::insert( $phone, $message, $log_status, 'registration', (string) $user_id );
     }
 
-    private function build_message( $status, $order ) {
-        $template_key = 'speso_sms_template_' . str_replace( '-', '_', $status );
-        $template     = get_option( $template_key, $this->default_template( $status ) );
+    /**
+     * Replace order-specific placeholders in a template.
+     *
+     * @param string   $template
+     * @param WC_Order $order
+     * @return string
+     */
+    public function parse_order_placeholders( $template, $order ) {
+        $first = $order->get_billing_first_name();
+        $last  = $order->get_billing_last_name();
 
-        if ( empty( $template ) ) return '';
-
-        return $this->replace_placeholders( $template, $order );
-    }
-
-    private function build_registration_message( $user ) {
-        $template = get_option( 'speso_sms_template_registration', $this->default_template( 'registration' ) );
-        return str_replace(
-            [ '{name}', '{site_name}', '{site_url}' ],
-            [ $user->display_name, get_bloginfo( 'name' ), get_site_url() ],
-            $template
+        $placeholders = array(
+            '{customer_name}'   => trim( $first . ' ' . $last ) ?: __( 'Customer', 'speso-sms' ),
+            '{first_name}'      => $first,
+            '{last_name}'       => $last,
+            '{order_id}'        => $order->get_id(),
+            '{order_total}'     => $order->get_formatted_order_total(),
+            '{order_status}'    => wc_get_order_status_name( $order->get_status() ),
+            '{site_name}'       => get_bloginfo( 'name' ),
+            '{billing_phone}'   => $order->get_billing_phone(),
+            '{payment_method}'  => $order->get_payment_method_title(),
         );
+
+        return str_replace( array_keys( $placeholders ), array_values( $placeholders ), $template );
     }
 
-    public function replace_placeholders( $template, $order ) {
-        $items = [];
-        foreach ( $order->get_items() as $item ) {
-            $items[] = $item->get_name() . ' x' . $item->get_quantity();
-        }
-
-        return str_replace(
-            [
-                '{order_id}',
-                '{order_number}',
-                '{customer_name}',
-                '{first_name}',
-                '{last_name}',
-                '{total}',
-                '{currency}',
-                '{items}',
-                '{site_name}',
-                '{order_status}',
-                '{order_date}',
-            ],
-            [
-                $order->get_id(),
-                $order->get_order_number(),
-                $order->get_billing_first_name() . ' ' . $order->get_billing_last_name(),
-                $order->get_billing_first_name(),
-                $order->get_billing_last_name(),
-                $order->get_formatted_order_total(),
-                get_woocommerce_currency(),
-                implode( ', ', $items ),
-                get_bloginfo( 'name' ),
-                wc_get_order_status_name( $order->get_status() ),
-                wc_format_datetime( $order->get_date_created() ),
-            ],
-            $template
+    /**
+     * Replace user-specific placeholders in a template.
+     *
+     * @param string  $template
+     * @param WP_User $user
+     * @return string
+     */
+    private function parse_user_placeholders( $template, $user ) {
+        $placeholders = array(
+            '{customer_name}' => trim( $user->first_name . ' ' . $user->last_name ) ?: $user->display_name,
+            '{first_name}'    => $user->first_name,
+            '{last_name}'     => $user->last_name,
+            '{username}'      => $user->user_login,
+            '{site_name}'     => get_bloginfo( 'name' ),
         );
-    }
 
-    public function default_template( $status ) {
-        $templates = [
-            'processing'   => 'Hi {first_name}, your order #{order_number} is being processed. Total: {total}. Thank you for shopping with {site_name}!',
-            'completed'    => 'Hi {first_name}, your order #{order_number} has been completed. We hope you enjoy your purchase! - {site_name}',
-            'refunded'     => 'Hi {first_name}, your order #{order_number} has been refunded. The amount {total} will be returned to you. - {site_name}',
-            'pending'      => 'Hi {first_name}, your order #{order_number} is pending payment. Total: {total}. Please complete your payment. - {site_name}',
-            'on-hold'      => 'Hi {first_name}, your order #{order_number} is on hold. We will notify you once it\'s confirmed. - {site_name}',
-            'cancelled'    => 'Hi {first_name}, your order #{order_number} has been cancelled. Contact us if this was a mistake. - {site_name}',
-            'registration' => 'Welcome to {site_name}, {name}! Your account has been created. Visit us at {site_url}',
-        ];
-
-        return $templates[ $status ] ?? '';
+        return str_replace( array_keys( $placeholders ), array_values( $placeholders ), $template );
     }
 }
