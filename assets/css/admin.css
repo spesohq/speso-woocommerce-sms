@@ -1,293 +1,1030 @@
-/* Speso SMS Admin Styles */
+/* ═══════════════════════════════════════════════════════════════
+   Speso SMS – shadcn/ui–inspired Admin Styles (Complete Redesign)
+   ═══════════════════════════════════════════════════════════════ */
+
+/* ── Design Tokens (shadcn/ui defaults mapped to Speso) ─────── */
 :root {
-    --speso-primary: #4f46e5;
-    --speso-primary-light: #ede9fe;
-    --speso-success: #10b981;
-    --speso-warning: #f59e0b;
-    --speso-danger: #ef4444;
-    --speso-radius: 10px;
-    --speso-shadow: 0 1px 3px rgba(0,0,0,.1);
+  --background:         #ffffff;
+  --foreground:         #09090b;
+  --card:               #ffffff;
+  --card-foreground:    #09090b;
+  --popover:            #ffffff;
+  --popover-foreground: #09090b;
+  --primary:            #18181b;
+  --primary-foreground: #fafafa;
+  --secondary:          #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted:              #f4f4f5;
+  --muted-foreground:   #71717a;
+  --accent:             #f4f4f5;
+  --accent-foreground:  #18181b;
+  --destructive:        #ef4444;
+  --destructive-foreground: #fafafa;
+  --border:             #e4e4e7;
+  --input:              #e4e4e7;
+  --ring:               #18181b;
+  --radius:             0.5rem;
+
+  /* Brand accent */
+  --brand:          #6366f1;
+  --brand-light:    #eef2ff;
+  --brand-medium:   #c7d2fe;
+  --brand-dark:     #4338ca;
+
+  /* Semantic */
+  --success:        #22c55e;
+  --success-bg:     #f0fdf4;
+  --success-border: #bbf7d0;
+  --success-text:   #166534;
+
+  --warning:        #f59e0b;
+  --warning-bg:     #fffbeb;
+  --warning-border: #fde68a;
+  --warning-text:   #92400e;
+
+  --danger:         #ef4444;
+  --danger-bg:      #fef2f2;
+  --danger-border:  #fecaca;
+  --danger-text:    #991b1b;
+
+  --info:           #3b82f6;
+  --info-bg:        #eff6ff;
+  --info-border:    #bfdbfe;
+  --info-text:      #1e40af;
+
+  /* Shadows */
+  --shadow-sm:  0 1px 2px 0 rgb(0 0 0 / 0.05);
+  --shadow:     0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md:  0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+  --shadow-lg:  0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1);
+
+  /* Typography */
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace;
 }
 
-.speso-wrap { max-width: 1300px; }
+/* ── Google Fonts Import ────────────────────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 
-/* Header */
+/* ── Base Reset for Plugin Scope ─────────────────────────────── */
+.speso-wrap *,
+.speso-wrap *::before,
+.speso-wrap *::after {
+  box-sizing: border-box;
+}
+
+.speso-wrap {
+  font-family: var(--font-sans);
+  color: var(--foreground);
+  max-width: 1280px;
+  padding-top: 16px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   HEADER
+   ═══════════════════════════════════════════════════════════════ */
 .speso-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 16px 0 8px;
-    margin-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0 20px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 24px;
 }
-.speso-logo { display: flex; align-items: center; gap: 10px; }
-.speso-logo h1 { margin: 0; font-size: 22px; color: var(--speso-primary); }
+
+.speso-logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
 .speso-logo-icon {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 40px; height: 40px;
-    background: var(--speso-primary);
-    border-radius: 8px;
-    font-size: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  background: var(--primary);
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 18px;
+  box-shadow: var(--shadow-sm);
+}
+
+.speso-logo h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--foreground);
+  letter-spacing: -0.025em;
+  line-height: 1;
 }
 
 .speso-balance-badge {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    background: #f0fdf4;
-    border: 1px solid #bbf7d0;
-    color: #065f46;
-    padding: 8px 16px;
-    border-radius: 100px;
-    font-weight: 600;
-    font-size: 15px;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+  color: var(--success-text);
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-weight: 600;
+  font-size: 14px;
+  letter-spacing: -0.01em;
+  box-shadow: var(--shadow-sm);
 }
+
+.speso-balance-badge .dashicons {
+  font-size: 15px;
+  width: 15px;
+  height: 15px;
+}
+
 .speso-refresh-balance {
-    background: none !important;
-    border: none !important;
-    cursor: pointer;
-    font-size: 16px;
-    padding: 0 4px;
-    box-shadow: none !important;
+  background: none !important;
+  border: none !important;
+  cursor: pointer;
+  font-size: 14px;
+  padding: 0 2px;
+  box-shadow: none !important;
+  color: var(--success-text);
+  opacity: 0.7;
+  transition: opacity 0.15s, transform 0.3s;
+  line-height: 1;
 }
 
-/* Tabs */
-.speso-tabs { margin-bottom: 20px; border-bottom: 1px solid #ddd; }
-.speso-tabs .nav-tab { font-size: 14px; }
-.speso-tabs .nav-tab-active {
-    background: var(--speso-primary);
-    color: #fff;
-    border-color: var(--speso-primary);
+.speso-refresh-balance:hover {
+  opacity: 1;
+  transform: rotate(180deg);
 }
 
-/* Cards */
+/* ═══════════════════════════════════════════════════════════════
+   NAVIGATION TABS
+   ═══════════════════════════════════════════════════════════════ */
+.speso-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 24px;
+  border-bottom: none !important;
+  background: var(--muted);
+  padding: 4px;
+  border-radius: var(--radius);
+  width: fit-content;
+}
+
+.speso-tabs .nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  border: none !important;
+  border-radius: calc(var(--radius) - 2px);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  text-decoration: none;
+  white-space: nowrap;
+  margin: 0;
+  line-height: 1.4;
+}
+
+.speso-tabs .nav-tab:hover {
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.speso-tabs .nav-tab-active,
+.speso-tabs .nav-tab-active:hover {
+  background: var(--background) !important;
+  color: var(--foreground) !important;
+  box-shadow: var(--shadow-sm);
+  font-weight: 600;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CARDS
+   ═══════════════════════════════════════════════════════════════ */
 .speso-card {
-    background: #fff;
-    border: 1px solid #e5e7eb;
-    border-radius: var(--speso-radius);
-    padding: 20px 24px;
-    margin-bottom: 20px;
-    box-shadow: var(--speso-shadow);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 22px 24px;
+  margin-bottom: 20px;
+  box-shadow: var(--shadow-sm);
 }
+
 .speso-card h3 {
-    margin: 0 0 16px;
-    font-size: 15px;
-    color: #111827;
-    padding-bottom: 12px;
-    border-bottom: 1px solid #f3f4f6;
+  margin: 0 0 16px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--foreground);
+  letter-spacing: -0.01em;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  gap: 8px;
 }
 
-/* Stat Cards */
+/* ═══════════════════════════════════════════════════════════════
+   STAT CARDS
+   ═══════════════════════════════════════════════════════════════ */
 .speso-stat-cards {
-    display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 16px;
-    margin-bottom: 20px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
 }
+
 .speso-stat {
-    display: flex;
-    align-items: center;
-    gap: 16px;
-    padding: 16px 20px;
-    margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px;
+  margin: 0;
+  transition: box-shadow 0.2s, transform 0.2s;
 }
+
+.speso-stat:hover {
+  box-shadow: var(--shadow-md);
+  transform: translateY(-1px);
+}
+
 .speso-stat-icon {
-    width: 48px; height: 48px;
-    border-radius: 10px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 22px;
-    flex-shrink: 0;
+  width: 38px;
+  height: 38px;
+  border-radius: calc(var(--radius) - 2px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+  opacity: 0.9;
 }
-.speso-stat-value { font-size: 26px; font-weight: 700; color: #111; line-height: 1.1; }
-.speso-stat-label { font-size: 12px; color: #6b7280; margin-top: 2px; }
-.speso-stat-warning { border-color: var(--speso-danger) !important; }
 
-/* Row layout */
-.speso-row { display: flex; gap: 20px; }
-.speso-row .speso-card { margin-bottom: 20px; }
+.speso-stat-value {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--foreground);
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
 
-/* Tables */
-.speso-table { font-size: 13px; }
-.speso-table th { font-weight: 600; background: #f9fafb; }
+.speso-stat-label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--muted-foreground);
+  margin-top: 2px;
+  line-height: 1.3;
+}
 
-/* Badges */
+.speso-stat-warning {
+  border-color: var(--danger-border) !important;
+  background: var(--danger-bg) !important;
+}
+
+.speso-stat-warning .speso-stat-value {
+  color: var(--danger) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   LAYOUT ROW
+   ═══════════════════════════════════════════════════════════════ */
+.speso-row {
+  display: flex;
+  gap: 20px;
+  align-items: flex-start;
+}
+
+.speso-row .speso-card {
+  margin-bottom: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   TABLES
+   ═══════════════════════════════════════════════════════════════ */
+.speso-table {
+  font-size: 13px;
+  width: 100%;
+  border-collapse: collapse;
+  border-spacing: 0;
+}
+
+.speso-table th {
+  font-weight: 500;
+  font-size: 12px;
+  color: var(--muted-foreground);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  background: var(--muted) !important;
+  padding: 10px 12px !important;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.speso-table td {
+  padding: 11px 12px !important;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+  color: var(--foreground);
+}
+
+.speso-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.speso-table.striped tbody tr:nth-child(even) {
+  background: var(--muted) !important;
+}
+
+.speso-table tbody tr:hover {
+  background: var(--accent) !important;
+}
+
+/* Wrap table in card-style */
+.speso-card table.speso-table {
+  margin: -1px;
+  width: calc(100% + 2px);
+  border-radius: 0 0 calc(var(--radius) - 1px) calc(var(--radius) - 1px);
+  overflow: hidden;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BADGES
+   ═══════════════════════════════════════════════════════════════ */
 .speso-badge {
-    display: inline-flex;
-    align-items: center;
-    padding: 2px 10px;
-    border-radius: 100px;
-    font-size: 11px;
-    font-weight: 600;
-    text-transform: capitalize;
-}
-.speso-badge-notification { background: #dbeafe; color: #1e40af; }
-.speso-badge-bulk        { background: #fef3c7; color: #92400e; }
-.speso-badge-otp         { background: #f3e8ff; color: #6b21a8; }
-.speso-badge-registration{ background: #d1fae5; color: #065f46; }
-.speso-status-sent   { background: #d1fae5; color: #065f46; }
-.speso-status-failed { background: #fee2e2; color: #991b1b; }
-.speso-status-pending{ background: #fef3c7; color: #92400e; }
-
-/* Char counter */
-.speso-char-counter {
-    font-size: 12px;
-    color: #6b7280;
-    margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border-radius: 9999px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: capitalize;
+  letter-spacing: 0.02em;
+  line-height: 1.6;
+  border: 1px solid transparent;
 }
 
-/* Customer list */
-.speso-customer-list {
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    max-height: 250px;
-    overflow-y: auto;
-    margin-top: 8px;
-    background: #fafafa;
+/* Type badges */
+.speso-badge-notification {
+  background: var(--info-bg);
+  color: var(--info-text);
+  border-color: var(--info-border);
 }
-.speso-customer-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 8px 12px;
-    border-bottom: 1px solid #f3f4f6;
-    cursor: pointer;
-    font-size: 13px;
+.speso-badge-bulk {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: var(--warning-border);
 }
-.speso-customer-item:last-child { border-bottom: none; }
-.speso-customer-item:hover { background: var(--speso-primary-light); }
-.speso-customer-item input[type=checkbox] { margin: 0; }
-.speso-customer-phone { color: #6b7280; font-size: 11px; }
-
-.speso-customer-search-wrap { display: flex; gap: 8px; margin-bottom: 8px; }
-.speso-recipient-summary {
-    background: #ede9fe;
-    border: 1px solid #c4b5fd;
-    color: var(--speso-primary);
-    padding: 8px 14px;
-    border-radius: 6px;
-    font-size: 13px;
-    margin-bottom: 12px;
+.speso-badge-otp {
+  background: #faf5ff;
+  color: #6b21a8;
+  border-color: #e9d5ff;
+}
+.speso-badge-registration {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
 }
 
-/* Settings */
-.speso-settings-table th { width: 220px; }
-.speso-template-row {
-    margin-bottom: 16px;
-    padding-bottom: 16px;
-    border-bottom: 1px solid #f3f4f6;
+/* Status badges */
+.speso-status-sent {
+  background: var(--success-bg);
+  color: var(--success-text);
+  border-color: var(--success-border);
 }
-.speso-template-row:last-child { border-bottom: none; margin-bottom: 0; }
-.speso-template-row label { display: block; margin-bottom: 6px; }
-.speso-tpl-counter { font-size: 11px; color: #6b7280; text-align: right; margin-top: 2px; }
-.speso-tpl-textarea { font-size: 13px; }
+.speso-status-failed {
+  background: var(--danger-bg);
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}
+.speso-status-pending {
+  background: var(--warning-bg);
+  color: var(--warning-text);
+  border-color: var(--warning-border);
+}
+.speso-status-scheduled {
+  background: #faf5ff;
+  color: #6b21a8;
+  border-color: #e9d5ff;
+}
 
-/* Quick links */
-.speso-quick-links { margin: 0; }
-.speso-quick-links li { margin-bottom: 8px; }
-.speso-quick-links .button { width: 100%; text-align: center; }
-
-/* Field groups */
-.speso-field-group { margin-bottom: 18px; }
-.speso-field-group > label { display: block; margin-bottom: 6px; }
-.speso-hint { font-size: 12px; color: #9ca3af; margin: 4px 0 0; }
-
-/* Chart */
-.speso-chart-wrap canvas { max-height: 220px; }
-
-/* Empty state */
-.speso-empty { color: #9ca3af; font-style: italic; }
-
+/* Low credit badge */
 .speso-low-badge {
-    display: inline-block;
-    background: var(--speso-danger);
-    color: #fff;
-    padding: 1px 8px;
-    border-radius: 100px;
-    font-size: 10px;
-    margin-left: 6px;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--danger);
+  color: #fff;
+  padding: 2px 8px;
+  border-radius: 9999px;
+  font-size: 10px;
+  font-weight: 600;
+  margin-left: 8px;
+  letter-spacing: 0.02em;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BUTTONS
+   ═══════════════════════════════════════════════════════════════ */
+
+/* Override WP button defaults within speso scope */
+.speso-wrap .button,
+.speso-wrap .button-secondary {
+  display: inline-flex !important;
+  align-items: center;
+  gap: 6px;
+  background: var(--background) !important;
+  border: 1px solid var(--border) !important;
+  color: var(--foreground) !important;
+  border-radius: calc(var(--radius) - 2px) !important;
+  font-size: 13px !important;
+  font-weight: 500 !important;
+  font-family: var(--font-sans) !important;
+  padding: 7px 14px !important;
+  height: auto !important;
+  line-height: 1.4 !important;
+  box-shadow: var(--shadow-sm) !important;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, box-shadow 0.15s !important;
+  text-decoration: none !important;
+}
+
+.speso-wrap .button:hover,
+.speso-wrap .button-secondary:hover {
+  background: var(--muted) !important;
+  border-color: var(--border) !important;
+  box-shadow: var(--shadow) !important;
+}
+
+.speso-wrap .button-primary,
+.speso-wrap input[type="submit"].button-primary,
+.speso-wrap #speso-send-bulk-btn {
+  background: var(--primary) !important;
+  color: var(--primary-foreground) !important;
+  border-color: var(--primary) !important;
+  font-weight: 600 !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.speso-wrap .button-primary:hover,
+.speso-wrap input[type="submit"].button-primary:hover,
+.speso-wrap #speso-send-bulk-btn:hover {
+  background: #27272a !important;
+  border-color: #27272a !important;
+  box-shadow: var(--shadow-md) !important;
+}
+
+.speso-wrap .button-large {
+  padding: 9px 20px !important;
+  font-size: 14px !important;
+}
+
+.speso-send-btn-scheduled {
+  background: var(--brand) !important;
+  border-color: var(--brand) !important;
+  color: #fff !important;
+}
+.speso-send-btn-scheduled:hover {
+  background: var(--brand-dark) !important;
+  border-color: var(--brand-dark) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   FORM INPUTS (Settings / Bulk SMS)
+   ═══════════════════════════════════════════════════════════════ */
+.speso-wrap input[type="text"],
+.speso-wrap input[type="password"],
+.speso-wrap input[type="url"],
+.speso-wrap input[type="number"],
+.speso-wrap input[type="email"],
+.speso-wrap input[type="datetime-local"],
+.speso-wrap textarea {
+  background: var(--background);
+  border: 1px solid var(--input) !important;
+  border-radius: calc(var(--radius) - 2px);
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-family: var(--font-sans);
+  padding: 8px 12px;
+  transition: border-color 0.15s, box-shadow 0.15s;
+  box-shadow: var(--shadow-sm);
+  line-height: 1.5;
+}
+
+.speso-wrap input[type="text"]:focus,
+.speso-wrap input[type="password"]:focus,
+.speso-wrap input[type="url"]:focus,
+.speso-wrap input[type="number"]:focus,
+.speso-wrap input[type="datetime-local"]:focus,
+.speso-wrap textarea:focus {
+  outline: none;
+  border-color: var(--ring) !important;
+  box-shadow: 0 0 0 3px rgb(24 24 27 / 0.08);
+}
+
+.speso-wrap textarea {
+  resize: vertical;
+  min-height: 80px;
+}
+
+.speso-wrap .description,
+.speso-wrap p.description {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: 6px 0 0;
+  line-height: 1.5;
+}
+
+.speso-wrap .description a {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.speso-wrap code {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  background: var(--muted);
+  border: 1px solid var(--border);
+  color: var(--foreground);
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   NOTICES (WP-native override)
+   ═══════════════════════════════════════════════════════════════ */
+.speso-wrap .notice,
+.speso-wrap .notice-success,
+.speso-wrap .notice-error,
+.speso-wrap .notice-info,
+.speso-wrap .notice-warning {
+  border-radius: var(--radius) !important;
+  border-left-width: 4px !important;
+  font-size: 13px !important;
+  padding: 12px 16px !important;
+  margin: 0 0 20px !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+.speso-wrap .notice-success {
+  background: var(--success-bg) !important;
+  border-color: var(--success) !important;
+  color: var(--success-text) !important;
+}
+.speso-wrap .notice-error {
+  background: var(--danger-bg) !important;
+  border-color: var(--danger) !important;
+  color: var(--danger-text) !important;
+}
+.speso-wrap .notice-warning {
+  background: var(--warning-bg) !important;
+  border-color: var(--warning) !important;
+  color: var(--warning-text) !important;
+}
+.speso-wrap .notice-info {
+  background: var(--info-bg) !important;
+  border-color: var(--info) !important;
+  color: var(--info-text) !important;
 }
 
 .speso-notice-full { margin: 0 0 20px; }
+.speso-notice-full p { margin: 0; display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
 
-/* Test result */
-#speso-test-result { margin-left: 10px; font-size: 13px; }
-#speso-test-result.success { color: var(--speso-success); }
-#speso-test-result.error   { color: var(--speso-danger); }
-
-@media ( max-width: 960px ) {
-    .speso-row { flex-direction: column; }
-    .speso-stat-cards { grid-template-columns: 1fr 1fr; }
+/* ═══════════════════════════════════════════════════════════════
+   SETTINGS TABLE
+   ═══════════════════════════════════════════════════════════════ */
+.speso-settings-table {
+  width: 100%;
 }
 
-/* ── Schedule SMS ─────────────────────────────────────────── */
-.speso-schedule-group { border-top: 1px solid #f3f4f6; padding-top: 16px; }
+.speso-settings-table th,
+.speso-settings-table td {
+  padding: 14px 0 14px !important;
+  vertical-align: top;
+  border-bottom: 1px solid var(--border);
+  font-size: 13.5px;
+}
+
+.speso-settings-table tbody tr:last-child th,
+.speso-settings-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.speso-settings-table th {
+  width: 200px;
+  font-weight: 500 !important;
+  color: var(--foreground) !important;
+  background: transparent !important;
+  padding-right: 24px !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  font-size: 13.5px !important;
+}
+
+.speso-settings-table label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+  font-size: 13.5px;
+  color: var(--foreground);
+  line-height: 1.5;
+}
+
+/* Custom checkbox */
+.speso-settings-table input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--primary);
+  margin: 2px 0 0;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   MESSAGE TEMPLATES
+   ═══════════════════════════════════════════════════════════════ */
+.speso-template-row {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--border);
+}
+.speso-template-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.speso-template-row label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+}
+
+.speso-tpl-textarea {
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+}
+
+.speso-tpl-counter {
+  font-size: 11px;
+  color: var(--muted-foreground);
+  text-align: right;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   BULK SMS – COMPOSE
+   ═══════════════════════════════════════════════════════════════ */
+.speso-field-group {
+  margin-bottom: 20px;
+}
+
+.speso-field-group > label,
+.speso-field-group > label > strong {
+  display: block;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--foreground);
+  margin-bottom: 7px;
+}
+
+.speso-field-group small {
+  font-weight: 400;
+  color: var(--muted-foreground);
+}
+
+.speso-customer-search-wrap {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.speso-customer-search-wrap input {
+  flex: 1;
+}
+
+.speso-customer-list {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  max-height: 240px;
+  overflow-y: auto;
+  background: var(--background);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.speso-customer-list::-webkit-scrollbar {
+  width: 5px;
+}
+.speso-customer-list::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 9999px;
+}
+
+.speso-customer-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  font-size: 13px;
+  transition: background 0.1s;
+}
+
+.speso-customer-item:last-child {
+  border-bottom: none;
+}
+
+.speso-customer-item:hover {
+  background: var(--accent);
+}
+
+.speso-customer-item input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--primary);
+  cursor: pointer;
+  margin: 0;
+  flex-shrink: 0;
+}
+
+.speso-customer-phone {
+  color: var(--muted-foreground);
+  font-size: 11px;
+  margin-top: 1px;
+}
+
+.speso-char-counter {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.speso-hint {
+  font-size: 12px;
+  color: var(--muted-foreground);
+  margin: 5px 0 0;
+  line-height: 1.5;
+}
+
+.speso-recipient-summary {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--brand-light);
+  border: 1px solid var(--brand-medium);
+  color: var(--brand-dark);
+  padding: 8px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  font-weight: 500;
+  margin-bottom: 14px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SCHEDULE TOGGLE
+   ═══════════════════════════════════════════════════════════════ */
+.speso-schedule-group {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  margin-top: 4px;
+}
 
 .speso-toggle-label {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    cursor: pointer;
-    user-select: none;
-    margin-bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+  user-select: none;
+  margin-bottom: 0;
 }
-.speso-toggle-label input[type=checkbox] { display: none; }
+
+.speso-toggle-label input[type="checkbox"] {
+  display: none;
+}
+
 .speso-toggle-track {
-    position: relative;
-    width: 40px; height: 22px;
-    background: #d1d5db;
-    border-radius: 100px;
-    transition: background .2s;
-    flex-shrink: 0;
+  position: relative;
+  width: 38px;
+  height: 20px;
+  background: var(--border);
+  border-radius: 9999px;
+  transition: background 0.2s;
+  flex-shrink: 0;
 }
+
 .speso-toggle-track::after {
-    content: '';
-    position: absolute;
-    top: 3px; left: 3px;
-    width: 16px; height: 16px;
-    background: #fff;
-    border-radius: 50%;
-    transition: transform .2s;
-    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  background: #fff;
+  border-radius: 50%;
+  transition: transform 0.2s;
+  box-shadow: var(--shadow-sm);
 }
-.speso-toggle-label input:checked ~ .speso-toggle-track { background: var(--speso-primary); }
-.speso-toggle-label input:checked ~ .speso-toggle-track::after { transform: translateX(18px); }
+
+.speso-toggle-label input:checked ~ .speso-toggle-track {
+  background: var(--primary);
+}
+
+.speso-toggle-label input:checked ~ .speso-toggle-track::after {
+  transform: translateX(18px);
+}
 
 .speso-schedule-fields {
-    margin-top: 14px;
-    animation: speso-slide-down .2s ease;
+  margin-top: 14px;
+  animation: speso-fade-in 0.2s ease;
 }
-@keyframes speso-slide-down {
-    from { opacity: 0; transform: translateY(-6px); }
-    to   { opacity: 1; transform: translateY(0); }
+
+@keyframes speso-fade-in {
+  from { opacity: 0; transform: translateY(-4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
+
 .speso-schedule-inner {
-    display: flex;
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--brand-light);
+  border: 1px solid var(--brand-medium);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+}
+
+.speso-schedule-inner .dashicons {
+  color: var(--brand);
+  font-size: 20px;
+  width: 20px;
+  height: 20px;
+  margin-top: 2px;
+}
+
+.speso-datetime-input {
+  font-size: 13.5px !important;
+  padding: 7px 10px !important;
+  border: 1px solid var(--input) !important;
+  border-radius: calc(var(--radius) - 2px) !important;
+  margin-top: 6px;
+  color: var(--foreground) !important;
+  background: var(--background) !important;
+  font-family: var(--font-sans) !important;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   QUICK LINKS
+   ═══════════════════════════════════════════════════════════════ */
+.speso-quick-links {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.speso-quick-links li {
+  margin: 0;
+}
+
+.speso-quick-links .button {
+  width: 100% !important;
+  justify-content: center !important;
+  text-align: center;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   CHART
+   ═══════════════════════════════════════════════════════════════ */
+.speso-chart-wrap canvas {
+  max-height: 220px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   EMPTY STATE
+   ═══════════════════════════════════════════════════════════════ */
+.speso-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 36px 20px;
+  color: var(--muted-foreground);
+  font-size: 13px;
+  text-align: center;
+  gap: 8px;
+}
+
+/* Convert <p class="speso-empty"> */
+p.speso-empty {
+  color: var(--muted-foreground);
+  font-size: 13px;
+  font-style: normal;
+  text-align: center;
+  padding: 28px 0;
+  margin: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   API TEST RESULT
+   ═══════════════════════════════════════════════════════════════ */
+#speso-test-result {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 500;
+  margin-left: 10px;
+  padding: 5px 10px;
+  border-radius: calc(var(--radius) - 2px);
+}
+
+#speso-test-result.success {
+  color: var(--success-text);
+  background: var(--success-bg);
+  border: 1px solid var(--success-border);
+}
+
+#speso-test-result.error {
+  color: var(--danger-text);
+  background: var(--danger-bg);
+  border: 1px solid var(--danger-border);
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SEPARATOR / DIVIDER
+   ═══════════════════════════════════════════════════════════════ */
+.speso-divider {
+  border: none;
+  border-top: 1px solid var(--border);
+  margin: 16px 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   VIEW FULL HISTORY LINK
+   ═══════════════════════════════════════════════════════════════ */
+.speso-card a:not(.button):not(.nav-tab) {
+  color: var(--brand);
+  text-decoration: none;
+  font-weight: 500;
+  transition: color 0.15s;
+}
+.speso-card a:not(.button):not(.nav-tab):hover {
+  color: var(--brand-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.speso-card > p:last-child {
+  margin-bottom: 0;
+  margin-top: 12px;
+  font-size: 13px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   SUBMIT / SAVE BUTTON ROW
+   ═══════════════════════════════════════════════════════════════ */
+.speso-wrap .submit {
+  padding: 20px 0 0;
+  border-top: 1px solid var(--border);
+  margin-top: 4px;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   RESPONSIVE
+   ═══════════════════════════════════════════════════════════════ */
+@media (max-width: 960px) {
+  .speso-row {
+    flex-direction: column;
+  }
+  .speso-stat-cards {
+    grid-template-columns: 1fr 1fr;
+  }
+  .speso-tabs {
+    width: 100%;
+  }
+}
+
+@media (max-width: 600px) {
+  .speso-stat-cards {
+    grid-template-columns: 1fr;
+  }
+  .speso-header {
+    flex-direction: column;
     align-items: flex-start;
     gap: 12px;
-    background: #ede9fe;
-    border: 1px solid #c4b5fd;
-    border-radius: 8px;
-    padding: 14px 16px;
+  }
 }
-.speso-datetime-input {
-    font-size: 14px;
-    padding: 6px 10px;
-    border: 1px solid #d1d5db;
-    border-radius: 6px;
-    margin-top: 6px;
-    color: #111827;
-}
-.speso-datetime-input:focus {
-    outline: none;
-    border-color: var(--speso-primary);
-    box-shadow: 0 0 0 2px rgba(79,70,229,.15);
-}
-
-/* Scheduled badge */
-.speso-status-scheduled { background: #ede9fe; color: #5b21b6; }
-
-/* Send button state when scheduled */
-.speso-send-btn-scheduled { background: #7c3aed !important; border-color: #6d28d9 !important; }
