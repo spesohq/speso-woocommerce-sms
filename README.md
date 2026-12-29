@@ -76,7 +76,7 @@ Turn on **Mobile OTP Login** in the settings. Customers will see it on the My Ac
 3. Install the new zip file and activate it.
 4. Click **Test Connection** in the settings, then place a small order to test it.
 
-**If you use version 1.0.0, update now.** It has security problems in the SMS login.
+**If you use a version older than 1.1.1, update now.** Older versions have security problems.
 
 ## Help
 

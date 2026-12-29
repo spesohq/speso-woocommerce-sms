@@ -4,7 +4,7 @@ Tags: sms, woocommerce, notifications, otp, bulk sms, ghana
 Requires at least: 6.0
 Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.1.0
+Stable tag: 1.1.1
 License: GPLv2 or later
 
 Send automated SMS notifications to customers via Speso for order updates, registration, bulk SMS, OTP mobile login, and credit management.
@@ -38,6 +38,10 @@ Ghana numbers such as 0241234567, or international numbers that start with +.
 No. Administrators, shop managers and other staff must use their password.
 
 == Changelog ==
+
+= 1.1.1 =
+* Security: fake orders can no longer text links to strangers through the customer name.
+* Security: one phone number gets at most 6 automatic texts an hour. Order changes made by shop staff are not limited.
 
 = 1.1.0 =
 * Security: staff accounts can no longer log in with an SMS code.

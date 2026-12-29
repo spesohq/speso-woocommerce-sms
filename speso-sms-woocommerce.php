@@ -3,7 +3,7 @@
  * Plugin Name: Speso SMS for WooCommerce
  * Plugin URI:  https://speso.co
  * Description: Send automated SMS notifications to customers via Speso for order updates, registration, bulk SMS, OTP mobile login, and credit management.
- * Version:     1.1.0
+ * Version:     1.1.1
  * Author:      Speso
  * Author URI:  https://speso.co
  * License:     GPL-2.0+
@@ -17,7 +17,7 @@
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SPESO_SMS_VERSION', '1.1.0' );
+define( 'SPESO_SMS_VERSION', '1.1.1' );
 define( 'SPESO_SMS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SPESO_SMS_URL', plugin_dir_url( __FILE__ ) );
 
