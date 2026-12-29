@@ -3,22 +3,23 @@
  * Plugin Name: Speso SMS for WooCommerce
  * Plugin URI:  https://speso.co
  * Description: Send automated SMS notifications to customers via Speso for order updates, registration, bulk SMS, OTP mobile login, and credit management.
- * Version:     1.0.0
+ * Version:     1.1.0
  * Author:      Speso
  * Author URI:  https://speso.co
  * License:     GPL-2.0+
  * Text Domain: speso-sms
- * WC requires at least: 5.0
- * WC tested up to: 8.5
+ * Requires at least: 6.0
+ * Requires PHP: 7.4
+ * Requires Plugins: woocommerce
+ * WC requires at least: 6.0
+ * WC tested up to: 10.7
  */
 
 if ( ! defined( 'ABSPATH' ) ) exit;
 
-define( 'SPESO_SMS_VERSION', '1.0.0' );
-define( 'SPESO_SMS_FILE', __FILE__ );
+define( 'SPESO_SMS_VERSION', '1.1.0' );
 define( 'SPESO_SMS_DIR', plugin_dir_path( __FILE__ ) );
 define( 'SPESO_SMS_URL', plugin_dir_url( __FILE__ ) );
-define( 'SPESO_SMS_DB_VERSION', '1.0' );
 
 require_once SPESO_SMS_DIR . 'includes/class-speso-api.php';
 require_once SPESO_SMS_DIR . 'includes/class-speso-sms-log.php';
@@ -29,16 +30,12 @@ require_once SPESO_SMS_DIR . 'includes/class-speso-credits.php';
 require_once SPESO_SMS_DIR . 'admin/class-speso-admin.php';
 
 register_activation_hook( __FILE__, 'speso_sms_activate' );
-register_deactivation_hook( __FILE__, 'speso_sms_deactivate' );
 
 function speso_sms_activate() {
     Speso_SMS_Log::create_table();
-    Speso_Credits::create_table();
     Speso_OTP::create_table();
     speso_sms_set_defaults();
 }
-
-function speso_sms_deactivate() {}
 
 function speso_sms_set_defaults() {
     $defaults = array(
@@ -74,10 +71,17 @@ function speso_sms_set_defaults() {
     }
 }
 
+function speso_sms_site_name() {
+    return wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES );
+}
+
 function speso_sms_init() {
+    if ( ! class_exists( 'WooCommerce' ) ) return;
+
     new Speso_Admin();
     new Speso_Notifications();
     new Speso_OTP();
+    add_action( Speso_Bulk_SMS::SCHEDULED_HOOK, array( 'Speso_Bulk_SMS', 'send_scheduled' ) );
 }
 add_action( 'plugins_loaded', 'speso_sms_init' );
 

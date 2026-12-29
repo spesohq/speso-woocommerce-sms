@@ -1,6 +1,8 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit;
 $stats  = Speso_SMS_Log::get_stats();
 $recent = Speso_SMS_Log::get_recent( 10 );
+$daily  = Speso_SMS_Log::get_daily_counts( 14 );
+$peak   = max( 1, max( $daily ) );
 ?>
 
 <div class="speso-stat-cards">
@@ -45,8 +47,8 @@ $recent = Speso_SMS_Log::get_recent( 10 );
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg>
         </div>
         <div class="speso-stat-body">
-            <div class="speso-stat-value"><?php echo esc_html( number_format( $stats['credits_used'], 3 ) ); ?></div>
-            <div class="speso-stat-label"><?php esc_html_e( 'Credits Used (Total)', 'speso-sms' ); ?></div>
+            <div class="speso-stat-value"><?php echo esc_html( 'GHS ' . number_format( $stats['credits_used'], 2 ) ); ?></div>
+            <div class="speso-stat-label"><?php esc_html_e( 'SMS Cost (Total)', 'speso-sms' ); ?></div>
         </div>
     </div>
     <div class="speso-card speso-stat">
@@ -54,8 +56,8 @@ $recent = Speso_SMS_Log::get_recent( 10 );
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         </div>
         <div class="speso-stat-body">
-            <div class="speso-stat-value"><?php echo esc_html( number_format( $stats['credits_month'], 3 ) ); ?></div>
-            <div class="speso-stat-label"><?php esc_html_e( 'Credits This Month', 'speso-sms' ); ?></div>
+            <div class="speso-stat-value"><?php echo esc_html( 'GHS ' . number_format( $stats['credits_month'], 2 ) ); ?></div>
+            <div class="speso-stat-label"><?php esc_html_e( 'SMS Cost This Month', 'speso-sms' ); ?></div>
         </div>
     </div>
 </div>
@@ -66,7 +68,15 @@ $recent = Speso_SMS_Log::get_recent( 10 );
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
             <?php esc_html_e( 'SMS Activity (Last 14 Days)', 'speso-sms' ); ?>
         </h3>
-        <canvas id="speso-activity-chart" height="100"></canvas>
+        <div class="speso-bars">
+            <?php foreach ( $daily as $day => $count ) : ?>
+            <div class="speso-bar-col">
+                <span class="speso-bar-count"><?php echo esc_html( number_format( $count ) ); ?></span>
+                <span class="speso-bar" style="height:<?php echo esc_attr( round( $count / $peak * 100 ) ); ?>px"></span>
+                <span class="speso-bar-day"><?php echo esc_html( mysql2date( 'j M', $day ) ); ?></span>
+            </div>
+            <?php endforeach; ?>
+        </div>
     </div>
     <div class="speso-card" style="flex:1">
         <h3>
@@ -76,7 +86,7 @@ $recent = Speso_SMS_Log::get_recent( 10 );
         <ul class="speso-quick-links">
             <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=speso-sms&tab=bulk-sms' ) ); ?>" class="button button-primary"><?php esc_html_e( 'Send Bulk SMS', 'speso-sms' ); ?></a></li>
             <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=speso-sms&tab=settings' ) ); ?>" class="button"><?php esc_html_e( 'Configure Settings', 'speso-sms' ); ?></a></li>
-            <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=speso-sms&tab=credits' ) ); ?>" class="button"><?php esc_html_e( 'View Credits', 'speso-sms' ); ?></a></li>
+            <li><a href="<?php echo esc_url( admin_url( 'admin.php?page=speso-sms&tab=credits' ) ); ?>" class="button"><?php esc_html_e( 'View Balance', 'speso-sms' ); ?></a></li>
             <li><a href="https://business.speso.co" target="_blank" class="button"><?php esc_html_e( 'Speso Dashboard', 'speso-sms' ); ?></a></li>
         </ul>
     </div>
@@ -108,8 +118,8 @@ $recent = Speso_SMS_Log::get_recent( 10 );
                 <td><?php echo esc_html( wp_trim_words( $row->message, 10 ) ); ?></td>
                 <td><span class="speso-badge speso-badge-<?php echo esc_attr( $row->type ); ?>"><?php echo esc_html( $row->type ); ?></span></td>
                 <td><span class="speso-badge speso-status-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( $row->status ); ?></span></td>
-                <td><?php echo esc_html( $row->reference ?: '—' ); ?></td>
-                <td><?php echo esc_html( wp_date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), strtotime( $row->sent_at ) ) ); ?></td>
+                <td><?php echo esc_html( strpos( (string) $row->reference, 'scheduled:' ) === 0 ? '—' : ( $row->reference ?: '—' ) ); ?></td>
+                <td><?php echo esc_html( mysql2date( get_option( 'date_format' ) . ' ' . get_option( 'time_format' ), $row->sent_at ) ); ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

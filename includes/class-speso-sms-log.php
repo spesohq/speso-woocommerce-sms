@@ -34,13 +34,13 @@ class Speso_SMS_Log {
      *
      * @param string $recipient
      * @param string $message
-     * @param string $status    sent|failed|pending
+     * @param string $status    sent|failed|scheduled
      * @param string $type      notification|bulk|otp|registration
      * @param string $reference Order ID or other reference
-     * @param float  $credits
+     * @param float  $cost      Price in GHS
      * @return int|false Inserted row ID or false on failure.
      */
-    public static function insert( $recipient, $message, $status = 'sent', $type = 'notification', $reference = '', $credits = 1.0 ) {
+    public static function insert( $recipient, $message, $status = 'sent', $type = 'notification', $reference = '', $cost = 0.0 ) {
         global $wpdb;
         $table = $wpdb->prefix . self::TABLE_NAME;
 
@@ -52,7 +52,7 @@ class Speso_SMS_Log {
                 'status'       => sanitize_text_field( $status ),
                 'type'         => sanitize_text_field( $type ),
                 'reference'    => sanitize_text_field( $reference ),
-                'credits_used' => floatval( $credits ),
+                'credits_used' => floatval( $cost ),
                 'sent_at'      => current_time( 'mysql' ),
             ),
             array( '%s', '%s', '%s', '%s', '%s', '%f', '%s' )
@@ -61,33 +61,27 @@ class Speso_SMS_Log {
         return $result ? $wpdb->insert_id : false;
     }
 
+    public static function delete_by_reference( $reference ) {
+        global $wpdb;
+        $wpdb->delete( $wpdb->prefix . self::TABLE_NAME, array( 'reference' => $reference ), array( '%s' ) );
+    }
+
     /**
      * Get recent log entries.
      *
      * @param int    $limit
-     * @param int    $offset
-     * @param string $type   Optional filter by type.
+     * @param string $type  Optional filter by type.
      * @return array
      */
-    public static function get_recent( $limit = 20, $offset = 0, $type = '' ) {
+    public static function get_recent( $limit = 20, $type = '' ) {
         global $wpdb;
         $table = $wpdb->prefix . self::TABLE_NAME;
 
         if ( $type ) {
-            return $wpdb->get_results(
-                $wpdb->prepare(
-                    "SELECT * FROM {$table} WHERE type = %s ORDER BY sent_at DESC LIMIT %d OFFSET %d",
-                    $type, $limit, $offset
-                )
-            );
+            return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE type = %s ORDER BY sent_at DESC, id DESC LIMIT %d", $type, $limit ) );
         }
 
-        return $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT * FROM {$table} ORDER BY sent_at DESC LIMIT %d OFFSET %d",
-                $limit, $offset
-            )
-        );
+        return $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} ORDER BY sent_at DESC, id DESC LIMIT %d", $limit ) );
     }
 
     /**
@@ -113,37 +107,30 @@ class Speso_SMS_Log {
     }
 
     /**
-     * Get daily counts for the past N days (for charting).
+     * Get the number of SMS sent on each of the past days, oldest first.
      *
      * @param int $days
-     * @return array
+     * @return array<string, int>
      */
     public static function get_daily_counts( $days = 14 ) {
         global $wpdb;
-        $table = $wpdb->prefix . self::TABLE_NAME;
+        $table  = $wpdb->prefix . self::TABLE_NAME;
+        $today  = current_datetime();
+        $counts = array();
 
-        $results = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT DATE(sent_at) AS day, COUNT(*) AS total, SUM(CASE WHEN status='failed' THEN 1 ELSE 0 END) AS failed
-                 FROM {$table}
-                 WHERE sent_at >= DATE_SUB(NOW(), INTERVAL %d DAY)
-                 GROUP BY DATE(sent_at)
-                 ORDER BY day ASC",
-                $days
-            )
-        );
+        for ( $i = $days - 1; $i >= 0; $i-- ) {
+            $counts[ $today->modify( "-{$i} days" )->format( 'Y-m-d' ) ] = 0;
+        }
 
-        return $results;
-    }
+        $rows = $wpdb->get_results( $wpdb->prepare(
+            "SELECT DATE(sent_at) AS day, COUNT(*) AS total FROM {$table} WHERE status = 'sent' AND sent_at >= %s GROUP BY DATE(sent_at)",
+            array_key_first( $counts )
+        ) );
 
-    /**
-     * Get total count.
-     *
-     * @return int
-     */
-    public static function get_count() {
-        global $wpdb;
-        $table = $wpdb->prefix . self::TABLE_NAME;
-        return (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+        foreach ( $rows as $row ) {
+            if ( isset( $counts[ $row->day ] ) ) $counts[ $row->day ] = (int) $row->total;
+        }
+
+        return $counts;
     }
 }

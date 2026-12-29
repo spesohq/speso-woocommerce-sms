@@ -40,14 +40,14 @@ if ( isset( $_GET['saved'] ) && '1' === $_GET['saved'] ) :
                 <th><label for="speso_sms_api_base"><?php esc_html_e( 'API Base URL', 'speso-sms' ); ?></label></th>
                 <td>
                     <input type="url" name="speso_sms_api_base" id="speso_sms_api_base" value="<?php echo esc_attr( get_option( 'speso_sms_api_base', 'https://business.speso.co/api/v1' ) ); ?>" class="regular-text" />
-                    <p class="description"><?php esc_html_e( 'Default: https://business.speso.co/api/v1', 'speso-sms' ); ?></p>
+                    <p class="description"><?php esc_html_e( 'Only change this if Speso support asks you to. It must be a speso.co address.', 'speso-sms' ); ?></p>
                 </td>
             </tr>
             <tr>
-                <th><label for="speso_sms_low_credit_threshold"><?php esc_html_e( 'Low Credit Alert Threshold', 'speso-sms' ); ?></label></th>
+                <th><label for="speso_sms_low_credit_threshold"><?php esc_html_e( 'Low Balance Alert (GHS)', 'speso-sms' ); ?></label></th>
                 <td>
                     <input type="number" name="speso_sms_low_credit_threshold" id="speso_sms_low_credit_threshold" value="<?php echo esc_attr( get_option( 'speso_sms_low_credit_threshold', 50 ) ); ?>" min="0" class="small-text" />
-                    <p class="description"><?php esc_html_e( 'Send admin email alert when balance falls below this value.', 'speso-sms' ); ?></p>
+                    <p class="description"><?php esc_html_e( 'Email the site admin when the SMS balance reaches this amount or less.', 'speso-sms' ); ?></p>
                 </td>
             </tr>
         </table>
@@ -74,9 +74,9 @@ if ( isset( $_GET['saved'] ) && '1' === $_GET['saved'] ) :
                 <td>
                     <label>
                         <input type="checkbox" name="speso_sms_enable_otp" value="yes" <?php checked( get_option( 'speso_sms_enable_otp' ), 'yes' ); ?> />
-                        <?php esc_html_e( 'Allow customers to log in with mobile number + OTP code', 'speso-sms' ); ?>
+                        <?php esc_html_e( 'Let customers log in with a code sent to their phone', 'speso-sms' ); ?>
                     </label>
-                    <p class="description"><?php esc_html_e( 'Adds an OTP login section above the WooCommerce login form.', 'speso-sms' ); ?></p>
+                    <p class="description"><?php esc_html_e( 'Shown above the login form on the My Account page. Staff accounts must still use their password.', 'speso-sms' ); ?></p>
                 </td>
             </tr>
         </table>
@@ -107,7 +107,7 @@ if ( isset( $_GET['saved'] ) && '1' === $_GET['saved'] ) :
                 <td>
                     <label>
                         <input type="checkbox" name="<?php echo esc_attr( $option_key ); ?>" value="yes" <?php checked( get_option( $option_key ), 'yes' ); ?> />
-                        <?php printf( esc_html__( 'Send SMS when order is marked "%s"', 'speso-sms' ), $label ); ?>
+                        <?php printf( esc_html__( 'Send SMS when order is marked "%s"', 'speso-sms' ), esc_html( $label ) ); ?>
                     </label>
                 </td>
             </tr>

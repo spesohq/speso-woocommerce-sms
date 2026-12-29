@@ -2,78 +2,54 @@
 Contributors: speso
 Tags: sms, woocommerce, notifications, otp, bulk sms, ghana
 Requires at least: 6.0
-Tested up to: 6.5
+Tested up to: 6.9
 Requires PHP: 7.4
-Stable tag: 1.0.0
+Stable tag: 1.1.0
 License: GPLv2 or later
 
 Send automated SMS notifications to customers via Speso for order updates, registration, bulk SMS, OTP mobile login, and credit management.
 
 == Description ==
 
-Speso SMS for WooCommerce integrates your WooCommerce store with the Speso SMS platform to send automated, real-time notifications to your customers in Ghana and beyond.
+Send your customers SMS updates about their orders through Speso.
 
-**Features:**
+* Order updates when an order's status changes
+* A welcome message for new customers
+* Bulk SMS, sent now or later
+* Login with a code sent to the customer's phone
+* Your SMS balance, with an email when it is low
 
-= Dashboard =
-* Real-time SMS statistics
-* Credit balance overview
-* Recent SMS activity log
-* 14-day visual usage chart
-
-= Bulk SMS =
-* Select multiple customer recipients
-* Message character counter (160 char / SMS count)
-* Placeholder support
-* Custom phone numbers input
-* Send history tracking
-
-= Credit Management =
-* Live balance display
-* Usage history log
-* Low balance email alerts
-* Month-to-date credit usage
-
-= Order Notifications =
-* SMS on: Processing, Completed, Refunded, Pending, On Hold, Cancelled
-* Fully customizable message templates with placeholders
-* Order notes on each SMS send/fail
-
-= Registration =
-* Welcome SMS on new customer sign-up
-
-= Mobile OTP Login =
-* Allow customers to log in with mobile number + SMS OTP code
-* Integrates with WooCommerce My Account page
+You need a Speso business account, an SMS balance and an approved sender ID.
 
 == Installation ==
 
-1. Upload the plugin folder to `/wp-content/plugins/`
-2. Activate through the 'Plugins' menu
-3. Navigate to **Speso SMS** in the admin menu
-4. Go to **Settings** and enter your API key from https://business.speso.co/developers
-5. Configure your sender ID, triggers, and templates
+1. Go to Plugins > Add New > Upload Plugin, choose the zip file, install it and activate it.
+2. Open Speso SMS > Settings.
+3. Paste your live API key from the Developer page in Speso.
+4. Enter your approved sender ID and save.
+5. Click Test Connection.
 
 == Frequently Asked Questions ==
 
-= Where do I get my API key? =
-Log in to https://business.speso.co and go to Developers > API Keys.
+= What phone numbers work? =
+Ghana numbers such as 0241234567, or international numbers that start with +.
 
-= What phone number format is supported? =
-The plugin auto-formats Ghana numbers (0XXXXXXXXX → +233XXXXXXXXX) and passes international numbers as-is.
-
-= Can I send bulk SMS to specific customers? =
-Yes! The Bulk SMS tab lets you search and select customers or paste custom phone numbers.
-
-= What placeholders are available in templates? =
-{customer_name}, {first_name}, {last_name}, {order_id}, {order_total}, {order_status}, {site_name}, {billing_phone}, {payment_method}
+= Can staff log in by SMS? =
+No. Administrators, shop managers and other staff must use their password.
 
 == Changelog ==
 
-= 1.0.0 =
-* Initial release
+= 1.1.0 =
+* Security: staff accounts can no longer log in with an SMS code.
+* Security: login codes are only sent to customers with an account, and are limited to one a minute and five an hour.
+* Security: the API key is only sent to Speso, over a secure connection.
+* Fixed: scheduled bulk SMS were sent straight away.
+* Fixed: customers who saved their number as 024... could not log in by SMS.
+* Fixed: order totals are now plain text, such as GHS 500.00.
+* Fixed: bulk SMS sent {customer_name} and {site_name} without filling them in.
+* Fixed: customers picked in an earlier search were left out of bulk SMS.
+* Changed: Speso's reason is shown when an SMS fails, and costs are shown in GHS.
+* Removed: unused files and a chart script loaded from another website.
 
-== Upgrade Notice ==
-
 = 1.0.0 =
-First release.
+* First release.

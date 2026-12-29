@@ -36,42 +36,18 @@ class Speso_Admin {
         );
 
         wp_enqueue_script(
-            'chart-js',
-            'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
-            array(),
-            '4.4.0',
-            true
-        );
-
-        wp_enqueue_script(
             'speso-sms-admin',
             SPESO_SMS_URL . 'assets/js/admin.js',
-            array( 'jquery', 'chart-js' ),
+            array( 'jquery' ),
             SPESO_SMS_VERSION,
             true
         );
 
-        $stats     = Speso_SMS_Log::get_stats();
-        $daily     = Speso_SMS_Log::get_daily_counts( 14 );
-        $days      = array();
-        $counts    = array();
-
-        foreach ( $daily as $row ) {
-            $days[]   = $row->day;
-            $counts[] = (int) $row->total;
-        }
-
         wp_localize_script( 'speso-sms-admin', 'spesoAdmin', array(
             'ajaxUrl'   => admin_url( 'admin-ajax.php' ),
             'nonce'     => wp_create_nonce( 'speso_admin_nonce' ),
-            'chartDays'   => $days,
-            'chartCounts' => $counts,
-            'stats'       => $stats,
             'i18n'        => array(
-                'refreshing'  => __( 'Refreshing...', 'speso-sms' ),
                 'noCustomers' => __( 'No customers with phone numbers found.', 'speso-sms' ),
-                'selectAll'   => __( 'Select All', 'speso-sms' ),
-                'deselectAll' => __( 'Deselect All', 'speso-sms' ),
             ),
         ) );
     }
@@ -135,25 +111,10 @@ class Speso_Admin {
         $message      = isset( $_POST['speso_bulk_message'] ) ? sanitize_textarea_field( wp_unslash( $_POST['speso_bulk_message'] ) ) : '';
         $scheduled_at = isset( $_POST['speso_scheduled_at'] ) ? sanitize_text_field( wp_unslash( $_POST['speso_scheduled_at'] ) ) : '';
 
-        // Convert local datetime-local input (YYYY-MM-DDTHH:MM) to ISO 8601
-        if ( $scheduled_at ) {
-            // Ensure seconds are included
-            if ( strlen( $scheduled_at ) === 16 ) {
-                $scheduled_at .= ':00';
-            }
-        }
+        $result = ( new Speso_Bulk_SMS() )->send( $user_ids, $raw_phones, $message, $scheduled_at );
+        set_transient( 'speso_bulk_result_' . get_current_user_id(), $result, 5 * MINUTE_IN_SECONDS );
 
-        $bulk   = new Speso_Bulk_SMS();
-        $result = $bulk->send( $user_ids, $raw_phones, $message, $scheduled_at );
-
-        $query = array( 'page' => 'speso-sms', 'tab' => 'bulk-sms' );
-        $query['bulk_result']    = $result['success'] ? ( ! empty( $result['scheduled'] ) ? 'scheduled' : 'success' ) : 'error';
-        $query['bulk_count']     = $result['count'] ?? 0;
-        if ( ! empty( $result['total_cost'] ) ) {
-            $query['bulk_cost']  = number_format( $result['total_cost'], 3 );
-        }
-
-        wp_safe_redirect( add_query_arg( $query, admin_url( 'admin.php' ) ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=speso-sms&tab=bulk-sms' ) );
         exit;
     }
 
@@ -175,8 +136,7 @@ class Speso_Admin {
         check_ajax_referer( 'speso_admin_nonce', 'nonce' );
         if ( ! current_user_can( 'manage_woocommerce' ) ) wp_send_json_error();
 
-        $api    = new Speso_API();
-        $result = $api->test_connection();
+        $result = ( new Speso_API() )->get_balance( true );
 
         if ( is_wp_error( $result ) ) {
             wp_send_json_error( array( 'message' => $result->get_error_message() ) );

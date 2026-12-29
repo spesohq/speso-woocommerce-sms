@@ -1028,3 +1028,9 @@ p.speso-empty {
     gap: 12px;
   }
 }
+
+/* Activity chart */
+.speso-bars { display: flex; align-items: flex-end; gap: 6px; min-height: 150px; }
+.speso-bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+.speso-bar { width: 100%; max-width: 28px; min-height: 2px; background: #4f46e5; border-radius: 4px 4px 0 0; }
+.speso-bar-count, .speso-bar-day { font-size: 10px; color: #6b7280; white-space: nowrap; }

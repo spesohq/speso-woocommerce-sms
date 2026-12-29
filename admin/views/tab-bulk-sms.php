@@ -2,25 +2,14 @@
 $bulk    = new Speso_Bulk_SMS();
 $history = $bulk->get_history( 15 );
 
-$result_msg = '';
-if ( isset( $_GET['bulk_result'] ) ) {
-    $count = absint( $_GET['bulk_count'] ?? 0 );
-    $cost  = isset( $_GET['bulk_cost'] ) ? sanitize_text_field( wp_unslash( $_GET['bulk_cost'] ) ) : '';
-    if ( 'success' === $_GET['bulk_result'] ) {
-        $smsg = sprintf( esc_html__( 'SMS sent successfully to %d recipients.', 'speso-sms' ), $count );
-        if ( $cost ) $smsg .= ' ' . sprintf( esc_html__( 'Total cost: GHS %s.', 'speso-sms' ), esc_html( $cost ) );
-        $result_msg = '<div class="notice notice-success inline"><p>' . $smsg . '</p></div>';
-    } elseif ( 'scheduled' === $_GET['bulk_result'] ) {
-        $smsg = sprintf( esc_html__( 'SMS scheduled successfully for %d recipients.', 'speso-sms' ), $count );
-        if ( $cost ) $smsg .= ' ' . sprintf( esc_html__( 'Estimated cost: GHS %s.', 'speso-sms' ), esc_html( $cost ) );
-        $result_msg = '<div class="notice notice-info inline"><p>' . $smsg . '</p></div>';
-    } else {
-        $result_msg = '<div class="notice notice-error inline"><p>' . esc_html__( 'Failed to send bulk SMS. Check your API settings and balance.', 'speso-sms' ) . '</p></div>';
-    }
-}
+$result_key = 'speso_bulk_result_' . get_current_user_id();
+$result     = get_transient( $result_key );
+delete_transient( $result_key );
 ?>
 
-<?php echo wp_kses_post( $result_msg ); ?>
+<?php if ( is_array( $result ) ) : ?>
+<div class="notice <?php echo $result['success'] ? 'notice-success' : 'notice-error'; ?> inline"><p><?php echo esc_html( $result['message'] ); ?></p></div>
+<?php endif; ?>
 
 <div class="speso-row">
     <div class="speso-card" style="flex:1.4">
@@ -63,7 +52,7 @@ if ( isset( $_GET['bulk_result'] ) ) {
                     <span id="speso-char-count">0</span>/160 <?php esc_html_e( 'chars', 'speso-sms' ); ?> &nbsp;·&nbsp;
                     <?php esc_html_e( 'SMS count:', 'speso-sms' ); ?> <span id="speso-sms-count">1</span>
                 </div>
-                <p class="speso-hint"><?php esc_html_e( 'Placeholders: {customer_name}, {site_name}', 'speso-sms' ); ?></p>
+                <p class="speso-hint"><?php esc_html_e( 'You can use {site_name}. Everyone gets the same message.', 'speso-sms' ); ?></p>
             </div>
 
             <!-- Schedule Toggle -->
@@ -84,16 +73,13 @@ if ( isset( $_GET['bulk_result'] ) ) {
                                 name="speso_scheduled_at"
                                 id="speso_scheduled_at"
                                 class="speso-datetime-input"
-                                min="<?php echo esc_attr( gmdate( 'Y-m-d\TH:i', time() + 300 ) ); ?>"
+                                min="<?php echo esc_attr( wp_date( 'Y-m-d\TH:i', time() + 300 ) ); ?>"
                             />
                             <p class="speso-hint">
-                                <?php printf(
-                                    esc_html__( 'Site timezone: %s (UTC%s)', 'speso-sms' ),
-                                    esc_html( wp_timezone_string() ),
-                                    esc_html( wp_timezone()->getOffset( new DateTime() ) / 3600 >= 0
-                                        ? '+' . wp_timezone()->getOffset( new DateTime() ) / 3600
-                                        : wp_timezone()->getOffset( new DateTime() ) / 3600 )
-                                ); ?>
+                                <?php
+                                /* translators: %s: timezone */
+                                printf( esc_html__( 'Uses your site timezone: %s', 'speso-sms' ), esc_html( wp_timezone_string() ) );
+                                ?>
                             </p>
                         </div>
                     </div>
@@ -136,8 +122,7 @@ if ( isset( $_GET['bulk_result'] ) ) {
             </thead>
             <tbody>
             <?php foreach ( $history as $row ) :
-                $is_sched = str_starts_with( $row->reference, 'scheduled:' );
-                $sched_at = $is_sched ? substr( $row->reference, strlen( 'scheduled:' ) ) : '';
+                $scheduled_for = preg_match( '/^scheduled:(\d+):/', (string) $row->reference, $matches ) ? (int) $matches[1] : 0;
             ?>
                 <tr>
                     <td><?php echo esc_html( $row->recipient ); ?></td>
@@ -148,12 +133,10 @@ if ( isset( $_GET['bulk_result'] ) ) {
                     </td>
                     <td>GHS <?php echo esc_html( number_format( $row->credits_used, 3 ) ); ?></td>
                     <td>
-                        <?php if ( $is_sched && $sched_at ) : ?>
-                            <span title="<?php echo esc_attr__( 'Scheduled for:', 'speso-sms' ) . ' ' . esc_attr( $sched_at ); ?>">
-                                <?php echo esc_html( wp_date( 'd M Y H:i', strtotime( $sched_at ) ) ); ?>
-                            </span>
+                        <?php if ( $scheduled_for ) : ?>
+                            <?php echo esc_html( wp_date( 'd M Y H:i', $scheduled_for ) ); ?>
                         <?php else : ?>
-                            <?php echo esc_html( wp_date( 'd M Y H:i', strtotime( $row->sent_at ) ) ); ?>
+                            <?php echo esc_html( mysql2date( 'd M Y H:i', $row->sent_at ) ); ?>
                         <?php endif; ?>
                     </td>
                 </tr>

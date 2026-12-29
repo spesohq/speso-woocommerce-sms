@@ -1,16 +1,16 @@
-/* global spesoAdmin, Chart */
+/* global spesoAdmin */
 jQuery(function ($) {
     'use strict';
 
     // ── Balance Display ───────────────────────────────────────────
     function loadBalance() {
         $('#speso-balance-value').text('...');
-        $.post(spesoAdmin.ajaxUrl, {
+        return $.post(spesoAdmin.ajaxUrl, {
             action: 'speso_get_balance',
             nonce: spesoAdmin.nonce
         }, function (res) {
             if (res.success) {
-                $('#speso-balance-value').text(parseFloat(res.data.balance).toFixed(3));
+                $('#speso-balance-value').text('GHS ' + parseFloat(res.data.balance).toFixed(2));
             } else {
                 $('#speso-balance-value').text('—');
             }
@@ -18,7 +18,11 @@ jQuery(function ($) {
     }
 
     loadBalance();
-    $('#speso-refresh-balance').on('click', loadBalance);
+    $('.speso-refresh-balance').on('click', loadBalance);
+    $('.speso-refresh-balance-page').on('click', function () {
+        $(this).prop('disabled', true);
+        loadBalance().always(function () { window.location.reload(); });
+    });
 
     // ── API Test Connection ───────────────────────────────────────
     $('#speso-test-api').on('click', function () {
@@ -31,43 +35,17 @@ jQuery(function ($) {
             action: 'speso_test_connection',
             nonce: spesoAdmin.nonce
         }, function (res) {
-            $btn.prop('disabled', false).text('🔗 Test Connection');
+            $btn.prop('disabled', false).text('Test Connection');
             if (res.success) {
                 $result.addClass('success').text('✓ ' + res.data.message);
             } else {
                 $result.addClass('error').text('✗ ' + (res.data ? res.data.message : 'Connection failed.'));
             }
         }).fail(function () {
-            $btn.prop('disabled', false).text('🔗 Test Connection');
+            $btn.prop('disabled', false).text('Test Connection');
             $result.addClass('error').text('✗ Request failed. Check your network.');
         });
     });
-
-    // ── Activity Chart ────────────────────────────────────────────
-    var chartCanvas = document.getElementById('speso-activity-chart');
-    if (chartCanvas && spesoAdmin.chartDays.length > 0) {
-        new Chart(chartCanvas, {
-            type: 'bar',
-            data: {
-                labels: spesoAdmin.chartDays,
-                datasets: [{
-                    label: 'SMS Sent',
-                    data: spesoAdmin.chartCounts,
-                    backgroundColor: 'rgba(79, 70, 229, 0.7)',
-                    borderColor: 'rgba(79, 70, 229, 1)',
-                    borderWidth: 1,
-                    borderRadius: 4,
-                }]
-            },
-            options: {
-                responsive: true,
-                plugins: { legend: { display: false } },
-                scales: {
-                    y: { beginAtZero: true, ticks: { stepSize: 1 } }
-                }
-            }
-        });
-    }
 
     // ── Bulk SMS: Character Counter ───────────────────────────────
     var $msgArea = $('#speso_bulk_message');
@@ -186,42 +164,31 @@ jQuery(function ($) {
     $('#speso-schedule-toggle').on('change', function () {
         var $fields = $('#speso-schedule-fields');
         var $btn    = $('#speso-send-bulk-btn');
-        var $icon   = $('#speso-btn-icon');
         var $label  = $('#speso-btn-label');
 
         if ( $(this).is(':checked') ) {
             $fields.slideDown(200);
             $btn.addClass('speso-send-btn-scheduled');
-            $icon.text('🕐');
             $label.text('Schedule SMS');
-            var now = new Date( Date.now() + 5 * 60000 );
-            var pad = function(n){ return String(n).padStart(2,'0'); };
-            var min = now.getFullYear() + '-' + pad(now.getMonth()+1) + '-' + pad(now.getDate())
-                    + 'T' + pad(now.getHours()) + ':' + pad(now.getMinutes());
-            $('#speso_scheduled_at').attr('min', min);
             if ( !$('#speso_scheduled_at').val() ) {
-                $('#speso_scheduled_at').val(min);
+                $('#speso_scheduled_at').val( $('#speso_scheduled_at').attr('min') );
             }
         } else {
             $fields.slideUp(200);
             $btn.removeClass('speso-send-btn-scheduled');
-            $icon.text('📨');
             $label.text('Send Now');
             $('#speso_scheduled_at').val('');
         }
     });
 
-    // Prevent scheduling in the past
-    $('#speso-bulk-form').on('submit', function (e) {
-        var $schedInput = $('#speso_scheduled_at');
-        if ( $schedInput.val() ) {
-            var selected = new Date( $schedInput.val() );
-            if ( selected <= new Date() ) {
-                e.preventDefault();
-                alert( 'Scheduled time must be in the future.' );
-                $schedInput.focus();
+    // Customers ticked in an earlier search are no longer in the list, so add them back.
+    $('#speso-bulk-form').on('submit', function () {
+        var $form = $(this);
+        Object.keys(selectedCustomers).forEach(function (id) {
+            if (!$form.find('.speso-customer-item input[value="' + id + '"]').length) {
+                $('<input type="hidden" name="speso_recipients[]">').val(id).appendTo($form);
             }
-        }
+        });
+        $('#speso-send-bulk-btn').prop('disabled', true);
     });
-
 });

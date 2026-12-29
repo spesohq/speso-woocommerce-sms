@@ -1,11 +1,9 @@
 <?php if ( ! defined( 'ABSPATH' ) ) exit;
-$credits_obj  = new Speso_Credits();
-$balance      = $credits_obj->get_balance();
-$summary      = Speso_Credits::get_usage_summary();
-$transactions = Speso_Credits::get_transactions( 20 );
-$log          = Speso_SMS_Log::get_recent( 20 );
-$threshold    = get_option( 'speso_sms_low_credit_threshold', 50 );
-$is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
+$balance   = ( new Speso_Credits() )->get_balance();
+$stats     = Speso_SMS_Log::get_stats();
+$log       = Speso_SMS_Log::get_recent( 20 );
+$threshold = (float) get_option( 'speso_sms_low_credit_threshold', 50 );
+$is_low    = ! is_wp_error( $balance ) && $balance <= $threshold;
 ?>
 
 <div class="speso-stat-cards">
@@ -18,7 +16,7 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
                 <?php if ( is_wp_error( $balance ) ) : ?>
                     <span title="<?php echo esc_attr( $balance->get_error_message() ); ?>">—</span>
                 <?php else : ?>
-                    <?php echo esc_html( number_format( $balance, 3 ) ); ?>
+                    GHS <?php echo esc_html( number_format( $balance, 2 ) ); ?>
                 <?php endif; ?>
             </div>
             <div class="speso-stat-label">
@@ -34,8 +32,8 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
         </div>
         <div class="speso-stat-body">
-            <div class="speso-stat-value"><?php echo esc_html( number_format( $summary['credits_used_month'], 3 ) ); ?></div>
-            <div class="speso-stat-label"><?php esc_html_e( 'Credits Used This Month', 'speso-sms' ); ?></div>
+            <div class="speso-stat-value"><?php echo esc_html( 'GHS ' . number_format( $stats['credits_month'], 2 ) ); ?></div>
+            <div class="speso-stat-label"><?php esc_html_e( 'SMS Cost This Month', 'speso-sms' ); ?></div>
         </div>
     </div>
     <div class="speso-card speso-stat">
@@ -43,7 +41,7 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
         </div>
         <div class="speso-stat-body">
-            <div class="speso-stat-value"><?php echo esc_html( number_format( $summary['sms_sent_month'] ) ); ?></div>
+            <div class="speso-stat-value"><?php echo esc_html( number_format( $stats['sent_this_month'] ) ); ?></div>
             <div class="speso-stat-label"><?php esc_html_e( 'SMS Sent This Month', 'speso-sms' ); ?></div>
         </div>
     </div>
@@ -52,8 +50,8 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
         </div>
         <div class="speso-stat-body">
-            <div class="speso-stat-value"><?php echo esc_html( number_format( $summary['total_credits_used'], 3 ) ); ?></div>
-            <div class="speso-stat-label"><?php esc_html_e( 'Total Credits Used', 'speso-sms' ); ?></div>
+            <div class="speso-stat-value"><?php echo esc_html( 'GHS ' . number_format( $stats['credits_used'], 2 ) ); ?></div>
+            <div class="speso-stat-label"><?php esc_html_e( 'Total SMS Cost', 'speso-sms' ); ?></div>
         </div>
     </div>
 </div>
@@ -61,8 +59,8 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
 <?php if ( $is_low ) : ?>
 <div class="notice notice-warning inline speso-notice-full">
     <p>
-        <strong><?php esc_html_e( 'Low SMS Credit Balance', 'speso-sms' ); ?></strong>
-        <?php printf( esc_html__( 'Your balance (%s credits) is at or below your threshold (%s credits). Please top up your account.', 'speso-sms' ), number_format( $balance, 3 ), number_format( $threshold ) ); ?>
+        <strong><?php esc_html_e( 'Low SMS Balance', 'speso-sms' ); ?></strong>
+        <?php printf( esc_html__( 'Your balance (GHS %1$s) is at or below your alert level (GHS %2$s). Please top up your account.', 'speso-sms' ), esc_html( number_format( $balance, 2 ) ), esc_html( number_format( $threshold, 2 ) ) ); ?>
         <a href="https://business.speso.co/wallet" target="_blank" class="button button-primary"><?php esc_html_e( 'Top Up Now', 'speso-sms' ); ?></a>
     </p>
 </div>
@@ -74,7 +72,7 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
             <?php esc_html_e( 'SMS Send Log', 'speso-sms' ); ?>
         </h3>
-        <button id="speso-refresh-balance" class="button">
+        <button type="button" class="button speso-refresh-balance-page">
             <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
             <?php esc_html_e( 'Refresh Balance', 'speso-sms' ); ?>
         </button>
@@ -88,7 +86,7 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
                 <th><?php esc_html_e( 'Recipient', 'speso-sms' ); ?></th>
                 <th><?php esc_html_e( 'Type', 'speso-sms' ); ?></th>
                 <th><?php esc_html_e( 'Status', 'speso-sms' ); ?></th>
-                <th><?php esc_html_e( 'Credits', 'speso-sms' ); ?></th>
+                <th><?php esc_html_e( 'Cost', 'speso-sms' ); ?></th>
                 <th><?php esc_html_e( 'Reference', 'speso-sms' ); ?></th>
                 <th><?php esc_html_e( 'Date', 'speso-sms' ); ?></th>
             </tr>
@@ -99,9 +97,9 @@ $is_low       = ! is_wp_error( $balance ) && $balance <= $threshold;
                 <td><?php echo esc_html( $row->recipient ); ?></td>
                 <td><span class="speso-badge speso-badge-<?php echo esc_attr( $row->type ); ?>"><?php echo esc_html( $row->type ); ?></span></td>
                 <td><span class="speso-badge speso-status-<?php echo esc_attr( $row->status ); ?>"><?php echo esc_html( $row->status ); ?></span></td>
-                <td><?php echo esc_html( number_format( $row->credits_used, 3 ) ); ?></td>
-                <td><?php echo esc_html( $row->reference ?: '—' ); ?></td>
-                <td><?php echo esc_html( wp_date( 'd M Y H:i', strtotime( $row->sent_at ) ) ); ?></td>
+                <td>GHS <?php echo esc_html( number_format( $row->credits_used, 3 ) ); ?></td>
+                <td><?php echo esc_html( strpos( (string) $row->reference, 'scheduled:' ) === 0 ? '—' : ( $row->reference ?: '—' ) ); ?></td>
+                <td><?php echo esc_html( mysql2date( 'd M Y H:i', $row->sent_at ) ); ?></td>
             </tr>
         <?php endforeach; ?>
         </tbody>

@@ -3,11 +3,7 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class Speso_Notifications {
 
-    private $api;
-
     public function __construct() {
-        $this->api = new Speso_API();
-
         // Order status hooks
         $statuses = array( 'processing', 'completed', 'refunded', 'pending', 'on-hold', 'cancelled' );
         foreach ( $statuses as $status ) {
@@ -42,13 +38,7 @@ class Speso_Notifications {
         $message = $this->parse_order_placeholders( $template, $order );
 
         $customer_name = trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() );
-        $result = $this->api->send_sms( $phone, $message, array( 'name' => $customer_name ) );
-
-        // Extract per-message cost from Speso response for credit tracking
-        $credits_used = 1.0;
-        if ( ! is_wp_error( $result ) && isset( $result['data']['messages'][0]['price'] ) ) {
-            $credits_used = floatval( $result['data']['messages'][0]['price'] );
-        }
+        $result = ( new Speso_API() )->send_sms( $phone, $message, $customer_name );
 
         $log_status = is_wp_error( $result ) ? 'failed' : 'sent';
         Speso_SMS_Log::insert(
@@ -57,7 +47,7 @@ class Speso_Notifications {
             $log_status,
             'notification',
             (string) $order_id,
-            $credits_used
+            Speso_API::price( $result )
         );
 
         if ( is_wp_error( $result ) ) {
@@ -86,17 +76,31 @@ class Speso_Notifications {
 
         // Try billing phone from user meta (set by WooCommerce)
         $phone = get_user_meta( $user_id, 'billing_phone', true );
-        if ( empty( $phone ) ) return;
+        if ( empty( $phone ) ) {
+            $this->wait_for_checkout_phone( $user_id );
+            return;
+        }
 
         $template = get_option( 'speso_sms_tpl_registration', '' );
         if ( empty( $template ) ) return;
 
         $message = $this->parse_user_placeholders( $template, $user );
 
-        $result = $this->api->send_sms( $phone, $message );
+        $result = ( new Speso_API() )->send_sms( $phone, $message );
 
         $log_status = is_wp_error( $result ) ? 'failed' : 'sent';
-        Speso_SMS_Log::insert( $phone, $message, $log_status, 'registration', (string) $user_id );
+        Speso_SMS_Log::insert( $phone, $message, $log_status, 'registration', (string) $user_id, Speso_API::price( $result ) );
+    }
+
+    /**
+     * An account made at checkout gets its phone number a moment after it is created.
+     */
+    private function wait_for_checkout_phone( $user_id ) {
+        add_action( 'woocommerce_checkout_update_user_meta', function ( $customer_id ) use ( $user_id ) {
+            if ( (int) $customer_id === (int) $user_id && get_user_meta( $user_id, 'billing_phone', true ) ) {
+                $this->handle_registration( $user_id );
+            }
+        } );
     }
 
     /**
@@ -115,9 +119,9 @@ class Speso_Notifications {
             '{first_name}'      => $first,
             '{last_name}'       => $last,
             '{order_id}'        => $order->get_id(),
-            '{order_total}'     => $order->get_formatted_order_total(),
+            '{order_total}'     => $order->get_currency() . ' ' . number_format( (float) $order->get_total(), wc_get_price_decimals() ),
             '{order_status}'    => wc_get_order_status_name( $order->get_status() ),
-            '{site_name}'       => get_bloginfo( 'name' ),
+            '{site_name}'       => speso_sms_site_name(),
             '{billing_phone}'   => $order->get_billing_phone(),
             '{payment_method}'  => $order->get_payment_method_title(),
         );
@@ -138,7 +142,7 @@ class Speso_Notifications {
             '{first_name}'    => $user->first_name,
             '{last_name}'     => $user->last_name,
             '{username}'      => $user->user_login,
-            '{site_name}'     => get_bloginfo( 'name' ),
+            '{site_name}'     => speso_sms_site_name(),
         );
 
         return str_replace( array_keys( $placeholders ), array_values( $placeholders ), $template );

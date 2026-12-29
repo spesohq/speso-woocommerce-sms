@@ -3,6 +3,9 @@ if ( ! defined( 'ABSPATH' ) ) exit;
 
 class Speso_Bulk_SMS {
 
+    const SCHEDULED_HOOK = 'speso_sms_send_scheduled';
+    const BATCH_SIZE     = 500;
+
     private $api;
 
     public function __construct() {
@@ -17,12 +20,12 @@ class Speso_Bulk_SMS {
             'order'   => 'ASC',
         );
         if ( $search ) {
-            $args['search']         = '*' . esc_attr( $search ) . '*';
+            $args['search']         = '*' . $search . '*';
             $args['search_columns'] = array( 'user_login', 'user_email', 'display_name' );
         }
-        $users = get_users( $args );
+
         $customers = array();
-        foreach ( $users as $user ) {
+        foreach ( get_users( $args ) as $user ) {
             $phone = get_user_meta( $user->ID, 'billing_phone', true );
             if ( empty( $phone ) ) continue;
             $customers[] = array(
@@ -36,81 +39,135 @@ class Speso_Bulk_SMS {
     }
 
     /**
-     * Send (or schedule) bulk SMS.
+     * Send a bulk SMS now, or save it to be sent later.
      *
-     * @param array  $user_ids     WP user IDs.
-     * @param array  $raw_phones   Raw phone numbers.
-     * @param string $message      Message body.
-     * @param string $scheduled_at ISO 8601 datetime, or empty for immediate.
-     * @return array
+     * @param int[]    $user_ids
+     * @param string[] $raw_phones
+     * @param string   $message
+     * @param string   $scheduled_at Date and time in the site's timezone, or empty to send now.
+     * @return array{success: bool, message: string}
      */
     public function send( $user_ids, $raw_phones, $message, $scheduled_at = '' ) {
-        $phones = array_filter( $raw_phones );
-        foreach ( $user_ids as $uid ) {
-            $phone = get_user_meta( $uid, 'billing_phone', true );
-            if ( $phone ) $phones[] = $phone;
-        }
-        $phones = array_values( array_unique( array_filter( $phones ) ) );
+        $phones = $this->collect_phones( $user_ids, $raw_phones );
 
         if ( empty( $phones ) ) {
-            return array( 'success' => false, 'message' => __( 'No valid phone numbers found.', 'speso-sms' ), 'count' => 0 );
+            return $this->failure( __( 'No valid phone numbers found.', 'speso-sms' ) );
         }
 
-        $api_args = array();
-        if ( $scheduled_at ) {
-            $api_args['scheduled_at'] = $scheduled_at;
+        $message = str_replace( '{site_name}', speso_sms_site_name(), trim( $message ) );
+
+        if ( $message === '' ) {
+            return $this->failure( __( 'Write a message first.', 'speso-sms' ) );
         }
 
-        $result       = $this->api->send_bulk_sms( $phones, $message, $api_args );
-        $is_scheduled = ! empty( $scheduled_at );
-        $status       = is_wp_error( $result ) ? 'failed' : ( $is_scheduled ? 'scheduled' : 'sent' );
-
-        // Build price map from response — round to 3dp
-        $price_map = array();
-        if ( ! is_wp_error( $result ) && isset( $result['data']['messages'] ) ) {
-            foreach ( $result['data']['messages'] as $msg ) {
-                if ( isset( $msg['phone'], $msg['price'] ) ) {
-                    $price_map[ $msg['phone'] ] = round( floatval( $msg['price'] ), 3 );
-                }
-            }
+        if ( preg_match( '/\{\w+\}/', $message, $matches ) ) {
+            /* translators: %s: placeholder such as {customer_name} */
+            return $this->failure( sprintf( __( '%s does not work in bulk SMS, so nothing was sent. Everyone gets the same message.', 'speso-sms' ), $matches[0] ) );
         }
 
-        foreach ( $phones as $phone ) {
-            $fmt  = $this->api->format_phone( $phone );
-            $cost = $price_map[ $fmt ] ?? 0.0;
-            $ref  = $is_scheduled ? 'scheduled:' . $scheduled_at : 'bulk-send';
-            Speso_SMS_Log::insert( $phone, $message, $status, 'bulk', $ref, $cost );
+        if ( $scheduled_at !== '' ) {
+            return $this->schedule( $phones, $message, $scheduled_at );
         }
 
-        if ( is_wp_error( $result ) ) {
-            return array( 'success' => false, 'message' => $result->get_error_message(), 'count' => count( $phones ) );
-        }
+        return $this->deliver( $phones, $message );
+    }
 
-        $total_cost = isset( $result['data']['total_cost'] )
-            ? round( floatval( $result['data']['total_cost'] ), 3 )
-            : null;
-        $sent_count = isset( $result['data']['messages'] ) ? count( $result['data']['messages'] ) : count( $phones );
+    /**
+     * Send a saved SMS when its time comes. It is removed first, so it can never be sent twice.
+     *
+     * @param string $id
+     */
+    public static function send_scheduled( $id ) {
+        $option = 'speso_sms_scheduled_' . $id;
+        $job    = get_option( $option );
 
-        if ( $is_scheduled ) {
-            $notice = sprintf( __( 'SMS scheduled for %d recipients at %s.', 'speso-sms' ), $sent_count, $scheduled_at );
-        } else {
-            $notice = sprintf( __( 'SMS sent to %d recipients.', 'speso-sms' ), $sent_count );
-        }
-        if ( $total_cost !== null ) {
-            $notice .= sprintf( __( ' Total cost: GHS %s.', 'speso-sms' ), number_format( $total_cost, 3 ) );
-        }
+        if ( ! is_array( $job ) || ! delete_option( $option ) ) return;
 
-        return array(
-            'success'    => true,
-            'scheduled'  => $is_scheduled,
-            'message'    => $notice,
-            'count'      => $sent_count,
-            'total_cost' => $total_cost,
-            'data'       => $result,
-        );
+        Speso_SMS_Log::delete_by_reference( $job['reference'] );
+        ( new self() )->deliver( $job['phones'], $job['message'] );
     }
 
     public function get_history( $limit = 20 ) {
-        return Speso_SMS_Log::get_recent( $limit, 0, 'bulk' );
+        return Speso_SMS_Log::get_recent( $limit, 'bulk' );
+    }
+
+    private function collect_phones( $user_ids, $raw_phones ) {
+        $phones = $raw_phones;
+        foreach ( $user_ids as $user_id ) {
+            $phones[] = get_user_meta( $user_id, 'billing_phone', true );
+        }
+
+        $phones = array_map( array( $this->api, 'format_phone' ), array_filter( array_map( 'trim', $phones ) ) );
+
+        return array_values( array_unique( $phones ) );
+    }
+
+    private function schedule( $phones, $message, $scheduled_at ) {
+        $time = date_create_immutable( $scheduled_at, wp_timezone() );
+
+        if ( ! $time || $time->getTimestamp() <= time() ) {
+            return $this->failure( __( 'Choose a time in the future. Nothing was sent.', 'speso-sms' ) );
+        }
+
+        $id        = strtolower( wp_generate_password( 20, false ) );
+        $reference = 'scheduled:' . $time->getTimestamp() . ':' . $id;
+
+        add_option( 'speso_sms_scheduled_' . $id, compact( 'phones', 'message', 'reference' ), '', false );
+
+        if ( ! as_schedule_single_action( $time->getTimestamp(), self::SCHEDULED_HOOK, array( $id ), 'speso-sms' ) ) {
+            delete_option( 'speso_sms_scheduled_' . $id );
+            return $this->failure( __( 'The SMS could not be scheduled. Please try again.', 'speso-sms' ) );
+        }
+
+        foreach ( $phones as $phone ) {
+            Speso_SMS_Log::insert( $phone, $message, 'scheduled', 'bulk', $reference );
+        }
+
+        return array(
+            'success' => true,
+            /* translators: 1: number of recipients, 2: date and time */
+            'message' => sprintf( __( 'SMS scheduled for %1$d recipients on %2$s.', 'speso-sms' ), count( $phones ), wp_date( 'd M Y H:i', $time->getTimestamp() ) ),
+        );
+    }
+
+    private function deliver( $phones, $message ) {
+        $sent  = 0;
+        $cost  = 0.0;
+        $error = '';
+
+        foreach ( array_chunk( $phones, self::BATCH_SIZE ) as $batch ) {
+            // After a failure the rest would fail too, such as when the balance runs out.
+            $result = $error === '' ? $this->api->send_bulk_sms( $batch, $message ) : null;
+            $failed = $result === null || is_wp_error( $result );
+
+            if ( is_wp_error( $result ) ) {
+                $error = $result->get_error_message();
+            }
+
+            if ( ! $failed ) {
+                $sent += count( $batch );
+                $cost += (float) ( $result['data']['total_cost'] ?? 0 );
+            }
+
+            $price = Speso_API::price( $failed ? new WP_Error() : $result );
+            foreach ( $batch as $phone ) {
+                Speso_SMS_Log::insert( $phone, $message, $failed ? 'failed' : 'sent', 'bulk', 'bulk-send', $price );
+            }
+        }
+
+        if ( $error !== '' ) {
+            /* translators: 1: number sent, 2: number of recipients, 3: reason */
+            return $this->failure( sprintf( __( 'Sent to %1$d of %2$d recipients. Speso said: %3$s', 'speso-sms' ), $sent, count( $phones ), $error ) );
+        }
+
+        return array(
+            'success' => true,
+            /* translators: 1: number of recipients, 2: cost */
+            'message' => sprintf( __( 'SMS sent to %1$d recipients. Cost: GHS %2$s.', 'speso-sms' ), $sent, number_format( $cost, 2 ) ),
+        );
+    }
+
+    private function failure( $message ) {
+        return array( 'success' => false, 'message' => $message );
     }
 }
