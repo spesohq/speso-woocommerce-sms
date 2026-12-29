@@ -19,7 +19,7 @@ Send your customers SMS updates about their orders through [Speso](https://busin
 
 ## Install
 
-1. On this page, click **Code > Download ZIP**.
+1. Download the zip file from the [latest release](https://github.com/spesohq/speso-woocommerce-sms/releases/latest). Do not unzip it.
 2. In WordPress, go to **Plugins > Add New > Upload Plugin**.
 3. Choose the zip file, install it and activate it.
 4. Open **Speso SMS > Settings**.
@@ -68,6 +68,15 @@ Turn on **Mobile OTP Login** in the settings. Customers will see it on the My Ac
 | An order SMS failed | Open the order and read its notes. They show Speso's reason. |
 | A customer gets no login code | Check that their phone number is on their account, and on no other account. |
 | A scheduled SMS is late | Go to **WooCommerce > Status > Scheduled Actions** and look for `speso_sms_send_scheduled`. |
+
+## Update the plugin
+
+1. Back up your site.
+2. Deactivate and delete the old plugin. Your settings and SMS history are kept.
+3. Install the new zip file and activate it.
+4. Click **Test Connection** in the settings, then place a small order to test it.
+
+**If you use version 1.0.0, update now.** It has security problems in the SMS login.
 
 ## Help
 
